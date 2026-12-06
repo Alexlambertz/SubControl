@@ -32,6 +32,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, field_validator
 
 from backend.database import get_db
+from backend.services.validation import csv_safe_cell, safe_filename_part
 from backend.dependencies import CurrentUser, get_current_user
 from backend.routers.subscriptions import (
     VALID_INTERVALS,
@@ -50,6 +51,7 @@ from backend.services.attachments import (
     delete_attachment_file,
     save_attachment,
 )
+from backend.services import validation as v
 from backend.services.history import (
     INSURANCE_HISTORY_FIELDS,
     HistoryEntryResponse,
@@ -88,10 +90,28 @@ class InsuranceCreate(BaseModel):
 
     @field_validator("name", "insurer")
     @classmethod
-    def not_empty(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("must not be empty")
-        return v.strip()
+    def not_empty(cls, val: str) -> str:
+        return v.required_text(val)
+
+    @field_validator("category_name", "owner_name", "policy_number", "notes")
+    @classmethod
+    def names_clean(cls, val: Optional[str]) -> Optional[str]:
+        return v.clean_text(val)
+
+    @field_validator("recurring_date", "end_date")
+    @classmethod
+    def dates_valid(cls, val: Optional[str]) -> Optional[str]:
+        return v.iso_date(val)
+
+    @field_validator("amount")
+    @classmethod
+    def amount_ok(cls, val: float) -> float:
+        return v.amount_value(val)  # type: ignore[return-value]
+
+    @field_validator("currency")
+    @classmethod
+    def currency_ok(cls, val: str) -> str:
+        return v.currency_code(val)  # type: ignore[return-value]
 
     @field_validator("recurring_interval")
     @classmethod
@@ -116,14 +136,34 @@ class InsuranceUpdate(BaseModel):
     owner_name: Optional[str] = None
     notes: Optional[str] = None
 
+    @field_validator("name", "insurer")
+    @classmethod
+    def not_blank(cls, val: Optional[str]) -> Optional[str]:
+        return v.optional_non_blank(val, "must not be empty")
+
+    @field_validator("recurring_date", "end_date")
+    @classmethod
+    def dates_valid(cls, val: Optional[str]) -> Optional[str]:
+        return v.iso_date(val)
+
+    @field_validator("amount")
+    @classmethod
+    def amount_ok(cls, val: Optional[float]) -> Optional[float]:
+        return v.amount_value(val)
+
+    @field_validator("currency")
+    @classmethod
+    def currency_ok(cls, val: Optional[str]) -> Optional[str]:
+        return v.currency_code(val)
+
     @field_validator("recurring_interval")
     @classmethod
-    def valid_interval(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None and v not in VALID_INTERVALS:
+    def valid_interval(cls, val: Optional[str]) -> Optional[str]:
+        if val is not None and val not in VALID_INTERVALS:
             raise ValueError(
                 f"recurring_interval must be one of {sorted(VALID_INTERVALS)}"
             )
-        return v
+        return val
 
 
 class AttachmentResponse(BaseModel):
@@ -413,10 +453,10 @@ async def export_insurances(
     writer = csv.DictWriter(output, fieldnames=_EXPORT_COLUMNS, lineterminator="\n")
     writer.writeheader()
     for row in rows:
-        writer.writerow({k: (row[k] or "") for k in _EXPORT_COLUMNS})
+        writer.writerow({k: csv_safe_cell(row[k] or "") for k in _EXPORT_COLUMNS})
 
     csv_bytes = output.getvalue().encode("utf-8")
-    filename = f"{bucket_name.replace(' ', '_')}_insurances.csv"
+    filename = f"{safe_filename_part(bucket_name)}_insurances.csv"
 
     logger.info("CSV export for bucket %s: %d insurance rows", bucket_id, len(rows))
 
@@ -820,7 +860,7 @@ async def migrate_subscription_to_insurance(
     async with db.execute(
         """
         SELECT s.id, s.name, s.recurring_interval, s.recurring_date, s.end_date,
-               s.amount, s.currency, c.name AS category_name
+               s.amount, s.currency, s.owner_id, c.name AS category_name
         FROM subscriptions s
         LEFT JOIN categories c ON s.category_id = c.id
         WHERE s.id = ? AND s.bucket_id = ?
@@ -843,8 +883,8 @@ async def migrate_subscription_to_insurance(
         """
         INSERT INTO insurances
             (bucket_id, name, insurer, policy_number, recurring_interval,
-             recurring_date, end_date, amount, currency, category_id, notes)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             recurring_date, end_date, amount, currency, category_id, owner_id, notes)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         RETURNING id, bucket_id, name, insurer, policy_number,
                   recurring_interval, recurring_date, end_date,
                   amount, currency, notes, created_at, updated_at
@@ -860,12 +900,33 @@ async def migrate_subscription_to_insurance(
             sub["amount"],
             sub["currency"],
             category_id,
+            sub["owner_id"],
             body.notes,
         ),
     ) as cur:
         new_row = await cur.fetchone()
 
+    # Carry the subscription's documents over: the same files, re-attached to the
+    # insurance, so nothing is lost or orphaned on disk when the subscription goes.
+    await db.execute(
+        """
+        INSERT INTO insurance_attachments
+            (insurance_id, filename, content_type, size_bytes, storage_path, uploaded_at)
+        SELECT ?, filename, content_type, size_bytes, storage_path, uploaded_at
+        FROM subscription_attachments WHERE subscription_id = ?
+        """,
+        (new_row["id"], sub_id),
+    )
     await db.execute("DELETE FROM subscriptions WHERE id = ?", (sub_id,))
     await db.commit()
 
-    return InsuranceResponse(**dict(new_row), category_name=category_name, attachments=[])
+    attachments = await _get_attachments(new_row["id"], db)
+    owner_name = None
+    if sub["owner_id"] is not None:
+        async with db.execute("SELECT name FROM owners WHERE id = ?", (sub["owner_id"],)) as cur:
+            owner_row = await cur.fetchone()
+        owner_name = owner_row["name"] if owner_row else None
+
+    return InsuranceResponse(
+        **dict(new_row), category_name=category_name, owner_name=owner_name, attachments=attachments
+    )

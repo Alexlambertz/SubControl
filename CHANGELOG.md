@@ -7,6 +7,42 @@ SubControl uses [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+- Remote MCP connector at `/mcp` (Streamable HTTP, OAuth 2.1 resource server) with 20 tools for subscriptions, insurances, dashboards and search. See `docs/mcp-server.md`.
+
+### Changed (UI/UX review, see `docs/review-2026-12/`)
+- Shared accessible `Modal`, `ConfirmDialog` (pending/error), `QueryError`, `SegmentedControl` and keyboard-operable `FileDropZone`; global focus ring and reduced-motion support.
+- Failed loads show an error with retry instead of empty-state copy; mutations report errors and block double submits.
+- Subscription/insurance forms: inline validation, labelled fields, dirty-discard guard, sticky save bar.
+- Bulk edit/delete apply only to visible selected rows; CSV import shows every failed row; AI import and insurance migration no longer lose failed rows, show no silent defaults and confirm destructive migration.
+- Mobile: drawer is inert when closed, chat history reachable, chart months selectable by keyboard.
+
+### Security
+- SPA catch-all no longer serves files outside `backend/static` (path traversal).
+- `GET`/`PUT /api/buckets/{id}` now require bucket membership.
+- A failed request rolls back uncommitted writes on the shared DB connection (bulk update leaked partial writes).
+- AI chat tools can only write to buckets the user may access; chat can only append to the user's own conversations; chat input sizes are bounded; tool arguments are no longer logged.
+- The AI API key is returned masked; settings can be saved atomically via `PUT /api/settings`.
+- Wallos import re-validates every redirect hop and all resolved IPv4/IPv6 addresses against internal ranges.
+- CSV exports neutralise spreadsheet formulas; export filenames are sanitised; search treats `%`/`_` literally.
+- Auth: JWKS refetched on unknown key id (key rotation), tokens without `sub` rejected, first-user admin promotion is atomic, an admin cannot delete their own account.
+- `DEV_MODE` now defaults to `false` (set `DEV_MODE=true` for local development).
+
+### Changed (data integrity)
+- Stricter API validation: non-blank names/providers, amount >= 0, real `YYYY-MM-DD` dates, 3-letter currency codes. Violations return 422.
+- Creating a bucket assigns the creator to it; deleting a bucket removes its attachment files.
+- Migrating a subscription to an insurance keeps the owner and moves the attached documents.
+- Wallos import skips subscriptions already in the bucket (same name + provider); `skip_duplicates: false` restores the old behaviour.
+- `GET /api/buckets` includes `subscription_count` / `insurance_count`; dashboard rows include `id`.
+- Concurrent creation of the same new provider/category/owner no longer fails with a 500.
+
+### Fixed
+- `/api/dashboard` returns 422 instead of 500 for an invalid month such as `2026-13`.
+
+---
+
 ## [1.0.0] — 2026-05-25
 
 ### Added

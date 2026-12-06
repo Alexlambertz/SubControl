@@ -96,10 +96,24 @@ class TestUserBucketAssignment:
 
 class TestDeleteUser:
     async def test_delete_user(self, client: AsyncClient) -> None:
+        import aiosqlite
+        from backend.database import get_db_path
+
+        await client.post("/api/auth/login")
+        async with aiosqlite.connect(get_db_path()) as raw:
+            await raw.execute(
+                "INSERT INTO users (id, username, is_admin) VALUES ('other-user', 'other', 0)"
+            )
+            await raw.commit()
+        resp = await client.delete("/api/users/other-user")
+        assert resp.status_code == 204
+
+    async def test_cannot_delete_yourself(self, client: AsyncClient) -> None:
         login_resp = await client.post("/api/auth/login")
         user_id = login_resp.json()["id"]
         resp = await client.delete(f"/api/users/{user_id}")
-        assert resp.status_code == 204
+        assert resp.status_code == 400
+        assert (await client.get("/api/users")).status_code == 200
 
     async def test_delete_nonexistent_user_returns_404(
         self, client: AsyncClient

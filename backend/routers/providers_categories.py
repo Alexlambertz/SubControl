@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import aiosqlite
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
+
+from backend.services.validation import required_text
 
 from backend.database import get_db
 from backend.dependencies import CurrentUser, get_current_user
@@ -30,6 +32,11 @@ categories_router = APIRouter(prefix="/api/categories", tags=["categories"])
 class ProviderCreate(BaseModel):
     name: str
 
+    @field_validator("name")
+    @classmethod
+    def not_blank(cls, val: str) -> str:
+        return required_text(val, "name must not be empty")
+
 
 class ProviderResponse(BaseModel):
     id: int
@@ -38,6 +45,11 @@ class ProviderResponse(BaseModel):
 
 class CategoryCreate(BaseModel):
     name: str
+
+    @field_validator("name")
+    @classmethod
+    def not_blank(cls, val: str) -> str:
+        return required_text(val, "name must not be empty")
 
 
 class CategoryResponse(BaseModel):

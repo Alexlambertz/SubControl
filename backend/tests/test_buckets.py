@@ -91,3 +91,67 @@ class TestDeleteBucket:
     async def test_delete_nonexistent_returns_404(self, client: AsyncClient) -> None:
         resp = await client.delete("/api/buckets/no-such-id")
         assert resp.status_code == 404
+
+
+class TestCreatorAccessAndCleanup:
+    async def test_non_admin_creator_gets_membership(self, client, monkeypatch) -> None:
+        import aiosqlite
+        from backend import config as cfg, dependencies
+        from backend.database import get_db_path
+
+        async with aiosqlite.connect(get_db_path()) as raw:
+            await raw.execute("INSERT INTO users (id, username, is_admin) VALUES ('u-plain', 'p', 0)")
+            await raw.commit()
+
+        async def fake_validate(token: str):
+            return dependencies.CurrentUser("u-plain", "p", False)
+
+        monkeypatch.setattr(cfg.settings, "dev_mode", False)
+        monkeypatch.setattr(dependencies, "_validate_jwt", fake_validate)
+        h = {"Authorization": "Bearer x"}
+        created = await client.post("/api/buckets", json={"name": "Mine"}, headers=h)
+        assert created.status_code == 201
+        listing = await client.get("/api/buckets", headers=h)
+        assert [b["name"] for b in listing.json()] == ["Mine"]
+
+    async def test_delete_bucket_removes_attachment_files(self, client) -> None:
+        import aiosqlite
+        from backend.database import get_db_path
+        from backend.services.attachments import attachments_dir
+
+        bucket = (await client.post("/api/buckets", json={"name": "Files"})).json()["id"]
+        sub = (
+            await client.post(
+                f"/api/buckets/{bucket}/subscriptions",
+                json={"name": "S", "provider_name": "P", "recurring_interval": "monthly", "amount": 1},
+            )
+        ).json()["id"]
+        rel = f"{sub}/doc.pdf"
+        path = attachments_dir() / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"%PDF-1.4")
+        async with aiosqlite.connect(get_db_path()) as raw:
+            await raw.execute(
+                "INSERT INTO subscription_attachments (subscription_id, filename, content_type, size_bytes, storage_path)"
+                " VALUES (?, 'doc.pdf', 'application/pdf', 8, ?)",
+                (sub, rel),
+            )
+            await raw.commit()
+        assert (await client.delete(f"/api/buckets/{bucket}")).status_code == 204
+        assert not path.exists()
+
+
+class TestBucketCounts:
+    async def test_list_includes_counts(self, client) -> None:
+        b = (await client.post("/api/buckets", json={"name": "Counted"})).json()["id"]
+        for i in range(2):
+            await client.post(
+                f"/api/buckets/{b}/subscriptions",
+                json={"name": f"S{i}", "provider_name": "P", "recurring_interval": "monthly", "amount": 1},
+            )
+        await client.post(
+            f"/api/buckets/{b}/insurances",
+            json={"name": "I", "insurer": "X", "recurring_interval": "yearly", "amount": 5},
+        )
+        row = next(r for r in (await client.get("/api/buckets")).json() if r["id"] == b)
+        assert row["subscription_count"] == 2 and row["insurance_count"] == 1

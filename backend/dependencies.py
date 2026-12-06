@@ -162,8 +162,13 @@ async def _validate_jwt(token: str) -> CurrentUser:
     global _jwks_cache
 
     try:
-        # Fetch JWKS if not cached
-        if _jwks_cache is None:
+        # Fetch JWKS if not cached; refetch once when the token's key id is
+        # unknown so IdP key rotation does not require a restart.
+        kid = jwt.get_unverified_header(token).get("kid")
+        stale = _jwks_cache is not None and kid and not any(
+            k.get("kid") == kid for k in _jwks_cache.get("keys", [])
+        )
+        if _jwks_cache is None or stale:
             jwks_url = (await get_oidc_metadata())["jwks_uri"]
             async with httpx.AsyncClient() as client:
                 resp = await client.get(jwks_url, timeout=5)
@@ -201,8 +206,11 @@ async def _validate_jwt(token: str) -> CurrentUser:
                     f"(azp={azp!r}, aud={aud!r})"
                 )
 
+        if not payload.get("sub"):
+            raise JWTError("Token has no subject")
+
         return CurrentUser(
-            id=payload.get("sub", ""),
+            id=payload["sub"],
             username=payload.get("preferred_username", payload.get("sub", "")),
             # JWT claim used only as fallback; DB value takes precedence in
             # get_current_user after this function returns.

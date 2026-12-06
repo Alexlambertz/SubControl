@@ -23,6 +23,8 @@ from pydantic import BaseModel, field_validator
 
 from backend.database import get_db
 from backend.dependencies import CurrentUser, get_current_user, require_admin
+from backend.services.attachments import delete_attachment_file
+from backend.routers.subscriptions import _check_bucket_access
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +55,15 @@ class BucketResponse(BaseModel):
     id: str
     name: str
     created_at: str
+    # Filled by the list endpoint only (None elsewhere).
+    subscription_count: int | None = None
+    insurance_count: int | None = None
+
+
+_COUNTS = (
+    "(SELECT COUNT(*) FROM subscriptions s WHERE s.bucket_id = b.id) AS subscription_count, "
+    "(SELECT COUNT(*) FROM insurances i WHERE i.bucket_id = b.id) AS insurance_count"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -83,13 +94,13 @@ async def list_buckets(
     """Return buckets the user is assigned to (admins see all buckets)."""
     if user.is_admin:
         async with db.execute(
-            "SELECT id, name, created_at FROM buckets ORDER BY name"
+            f"SELECT b.id, b.name, b.created_at, {_COUNTS} FROM buckets b ORDER BY b.name"
         ) as cur:
             rows = await cur.fetchall()
     else:
         async with db.execute(
-            """
-            SELECT b.id, b.name, b.created_at
+            f"""
+            SELECT b.id, b.name, b.created_at, {_COUNTS}
             FROM buckets b
             JOIN user_buckets ub ON ub.bucket_id = b.id
             WHERE ub.user_id = ?
@@ -104,16 +115,27 @@ async def list_buckets(
 @router.post("", response_model=BucketResponse, status_code=status.HTTP_201_CREATED)
 async def create_bucket(
     body: BucketCreate,
-    _user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: aiosqlite.Connection = Depends(get_db),
 ) -> BucketResponse:
-    """Create a new bucket.  Returns 409 if the name already exists."""
+    """Create a new bucket.  Returns 409 if the name already exists.
+
+    The creator is assigned to it, so a non-admin can use the bucket they just made.
+    """
     try:
         async with db.execute(
             "INSERT INTO buckets (name) VALUES (?) RETURNING id, name, created_at",
             (body.name,),
         ) as cur:
             row = await cur.fetchone()
+        # Only for users already in the users table (the FK requires it).
+        await db.execute(
+            """
+            INSERT OR IGNORE INTO user_buckets (user_id, bucket_id)
+            SELECT id, ? FROM users WHERE id = ?
+            """,
+            (row["id"], user.id),
+        )
         await db.commit()
     except aiosqlite.IntegrityError:
         raise HTTPException(
@@ -126,21 +148,24 @@ async def create_bucket(
 @router.get("/{bucket_id}", response_model=BucketResponse)
 async def get_bucket(
     bucket_id: str,
-    _user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: aiosqlite.Connection = Depends(get_db),
 ) -> BucketResponse:
-    return BucketResponse(**await _get_bucket_or_404(bucket_id, db))
+    bucket = await _get_bucket_or_404(bucket_id, db)
+    await _check_bucket_access(bucket_id, user, db)
+    return BucketResponse(**bucket)
 
 
 @router.put("/{bucket_id}", response_model=BucketResponse)
 async def update_bucket(
     bucket_id: str,
     body: BucketUpdate,
-    _user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: aiosqlite.Connection = Depends(get_db),
 ) -> BucketResponse:
-    """Rename a bucket."""
+    """Rename a bucket (members and admins only)."""
     await _get_bucket_or_404(bucket_id, db)
+    await _check_bucket_access(bucket_id, user, db)
     try:
         await db.execute(
             "UPDATE buckets SET name = ? WHERE id = ?", (body.name, bucket_id)
@@ -162,8 +187,23 @@ async def delete_bucket(
 ) -> None:
     """Delete a bucket and all its subscriptions (cascade).  Admin only."""
     await _get_bucket_or_404(bucket_id, db)
+    # The cascade removes the attachment rows but not the files: collect their
+    # paths first and unlink them once the delete has committed.
+    async with db.execute(
+        """
+        SELECT a.storage_path FROM subscription_attachments a
+          JOIN subscriptions s ON s.id = a.subscription_id WHERE s.bucket_id = ?
+        UNION
+        SELECT a.storage_path FROM insurance_attachments a
+          JOIN insurances i ON i.id = a.insurance_id WHERE i.bucket_id = ?
+        """,
+        (bucket_id, bucket_id),
+    ) as cur:
+        paths = [r["storage_path"] for r in await cur.fetchall()]
     await db.execute("DELETE FROM buckets WHERE id = ?", (bucket_id,))
     await db.commit()
+    for path in paths:
+        delete_attachment_file(path)
 
 
 # ---------------------------------------------------------------------------

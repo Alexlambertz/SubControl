@@ -132,10 +132,18 @@ async def get_user_buckets(
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
 async def delete_user(
     user_id: str,
-    _admin: CurrentUser = Depends(require_admin),
+    admin: CurrentUser = Depends(require_admin),
     db: aiosqlite.Connection = Depends(get_db),
 ) -> None:
-    """Delete a user and their bucket memberships (cascade).  Admin only."""
+    """Delete a user and their bucket memberships (cascade).  Admin only.
+
+    You cannot delete yourself, which also guarantees at least one admin remains.
+    """
+    if user_id == admin.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot delete your own account",
+        )
     await _get_user_or_404(user_id, db)
     await db.execute("DELETE FROM users WHERE id = ?", (user_id,))
     await db.commit()

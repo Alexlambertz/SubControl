@@ -2,7 +2,7 @@
 
 ## Development mode
 
-Set `DEV_MODE=true` (default). All authentication is bypassed.
+Set `DEV_MODE=true` (off by default). All authentication is bypassed.
 
 `backend/dependencies.py` injects a hardcoded admin user:
 ```python
@@ -39,7 +39,7 @@ Used on: DELETE /buckets, /users/* routes, /settings/* routes, bucket user assig
 
 | Variable | Description |
 |----------|-------------|
-| `DEV_MODE` | `true` to skip auth (default) |
+| `DEV_MODE` | `true` to skip auth (default `false`) |
 | `SECRET_KEY` | JWT signing secret (production) |
 | `OIDC_ISSUER_URL` | Keycloak realm URL, e.g. `http://localhost:8080/realms/subcontrol` |
 | `OIDC_CLIENT_ID` | Keycloak client ID (default `subcontrol`) |

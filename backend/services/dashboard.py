@@ -374,6 +374,7 @@ def build_average_summary(
         cat = sub.get("category_name") or "Uncategorized"
         items.append(
             {
+                "id": sub.get("id"),
                 "name": sub["name"],
                 "monthly_amount": round(monthly, 2),
                 "currency": sub["currency"],
@@ -429,6 +430,7 @@ def build_real_summary(subscriptions: list[dict], year: int, month: int) -> dict
             cat = sub.get("category_name") or "Uncategorized"
             items.append(
                 {
+                    "id": sub.get("id"),
                     "name": sub["name"],
                     "monthly_amount": round(sub["amount"], 2),
                     "currency": sub["currency"],

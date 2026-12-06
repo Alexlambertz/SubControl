@@ -613,3 +613,86 @@ class TestDeleteSubscription:
         bid = await _create_bucket(client, "DelNone")
         resp = await client.delete(f"/api/buckets/{bid}/subscriptions/no-id")
         assert resp.status_code == 404
+
+
+class TestInputValidation:
+    """Verified gaps from the API review: blank provider, negative amount, free-text dates."""
+
+    async def _bucket(self, client) -> str:
+        return (await client.post("/api/buckets", json={"name": "Val"})).json()["id"]
+
+    def _body(self, **over):
+        base = {"name": "Netflix", "provider_name": "Netflix", "recurring_interval": "monthly", "amount": 9.99}
+        base.update(over)
+        return base
+
+    async def test_rejects_invalid_values(self, client) -> None:
+        b = await self._bucket(client)
+        for over in (
+            {"provider_name": ""}, {"provider_name": "   "}, {"amount": -5},
+            {"recurring_date": "not-a-date"}, {"recurring_date": "2026-02-31"},
+            {"end_date": "31.12.2026"}, {"currency": "EURO"}, {"currency": "12"},
+        ):
+            resp = await client.post(f"/api/buckets/{b}/subscriptions", json=self._body(**over))
+            assert resp.status_code == 422, over
+
+    async def test_normalises_values(self, client) -> None:
+        b = await self._bucket(client)
+        resp = await client.post(
+            f"/api/buckets/{b}/subscriptions",
+            json=self._body(currency="usd", owner_name="  ", category_name=" Streaming ", recurring_date=""),
+        )
+        assert resp.status_code == 201
+        data = resp.json()
+        assert data["currency"] == "USD"
+        assert data["owner_name"] is None
+        assert data["category_name"] == "Streaming"
+        assert data["recurring_date"] is None
+
+    async def test_update_rejects_blank_name_and_bad_date(self, client) -> None:
+        b = await self._bucket(client)
+        sid = (await client.post(f"/api/buckets/{b}/subscriptions", json=self._body())).json()["id"]
+        assert (await client.put(f"/api/buckets/{b}/subscriptions/{sid}", json={"name": ""})).status_code == 422
+        assert (await client.put(f"/api/buckets/{b}/subscriptions/{sid}", json={"end_date": "nope"})).status_code == 422
+        ok = await client.put(f"/api/buckets/{b}/subscriptions/{sid}", json={"end_date": None})
+        assert ok.status_code == 200
+
+
+class TestHardening:
+    async def test_search_treats_wildcards_literally(self, client) -> None:
+        b = (await client.post("/api/buckets", json={"name": "Srch"})).json()["id"]
+        for name in ("100% Fiber", "Plain"):
+            await client.post(
+                f"/api/buckets/{b}/subscriptions",
+                json={"name": name, "provider_name": "P", "recurring_interval": "monthly", "amount": 1},
+            )
+        hits = (await client.get("/api/search", params={"q": "%"})).json()["results"]
+        names = {r.get("name") for r in hits}
+        assert "100% Fiber" in names and "Plain" not in names
+
+    async def test_csv_export_neutralises_formulas(self, client) -> None:
+        b = (await client.post("/api/buckets", json={"name": 'We"ird name'})).json()["id"]
+        await client.post(
+            f"/api/buckets/{b}/subscriptions",
+            json={"name": "=HYPERLINK(\"http://evil\")", "provider_name": "P",
+                  "recurring_interval": "monthly", "amount": 1},
+        )
+        resp = await client.get(f"/api/buckets/{b}/subscriptions/export")
+        assert resp.status_code == 200
+        assert "'=HYPERLINK" in resp.text and "\n=HYPERLINK" not in resp.text
+        disp = resp.headers["content-disposition"]
+        assert '"' not in disp.split("filename=")[1].strip('"')
+
+    async def test_concurrent_new_provider_does_not_500(self, client) -> None:
+        import asyncio
+
+        b = (await client.post("/api/buckets", json={"name": "Race"})).json()["id"]
+        body = lambda n: {"name": n, "provider_name": "SameNewProvider", "recurring_interval": "monthly", "amount": 1}
+        results = await asyncio.gather(
+            *[client.post(f"/api/buckets/{b}/subscriptions", json=body(f"S{i}")) for i in range(6)]
+        )
+        assert [r.status_code for r in results] == [201] * 6
+
+    async def test_blank_provider_or_category_name_rejected(self, client) -> None:
+        assert (await client.post("/api/providers", json={"name": "  "})).status_code == 422
+        assert (await client.post("/api/categories", json={"name": ""})).status_code == 422

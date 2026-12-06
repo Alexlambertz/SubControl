@@ -40,6 +40,7 @@ router = APIRouter(prefix="/api", tags=["dashboard"])
 
 
 class SubscriptionSummaryItem(BaseModel):
+    id: Optional[str] = None
     name: str
     monthly_amount: float
     currency: str
@@ -117,7 +118,7 @@ async def get_dashboard(
     sub_where, sub_params = _scope("s")
     async with db.execute(
         f"""
-        SELECT s.name, s.amount, s.currency,
+        SELECT s.id, s.name, s.amount, s.currency,
                s.recurring_interval, s.recurring_date, s.end_date, s.created_at,
                c.name AS category_name
         FROM subscriptions s
@@ -132,7 +133,7 @@ async def get_dashboard(
     ins_where, ins_params = _scope("i")
     async with db.execute(
         f"""
-        SELECT i.name, i.amount, i.currency,
+        SELECT i.id, i.name, i.amount, i.currency,
                i.recurring_interval, i.recurring_date, i.end_date, i.created_at,
                c.name AS category_name
         FROM insurances i
@@ -143,6 +144,9 @@ async def get_dashboard(
     ) as cur:
         rows = await cur.fetchall()
     items += [{**dict(r), "kind": "insurance"} for r in rows]
+
+    if month is not None and re.match(r"^\d{4}-\d{2}$", month) and not 1 <= int(month[5:7]) <= 12:
+        raise HTTPException(status_code=422, detail="month must be YYYY-MM with a month from 01 to 12")
 
     from datetime import date as _date
     from backend.services.dashboard import build_average_summary, build_real_summary
@@ -215,7 +219,7 @@ async def get_yearly_dashboard(
     sub_where, sub_params = _scope("s")
     async with db.execute(
         f"""
-        SELECT s.name, s.amount, s.currency,
+        SELECT s.id, s.name, s.amount, s.currency,
                s.recurring_interval, s.recurring_date, s.end_date, s.created_at,
                c.name AS category_name
         FROM subscriptions s
@@ -230,7 +234,7 @@ async def get_yearly_dashboard(
     ins_where, ins_params = _scope("i")
     async with db.execute(
         f"""
-        SELECT i.name, i.amount, i.currency,
+        SELECT i.id, i.name, i.amount, i.currency,
                i.recurring_interval, i.recurring_date, i.end_date, i.created_at,
                c.name AS category_name
         FROM insurances i

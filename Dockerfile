@@ -39,7 +39,7 @@ RUN pip install --no-cache-dir -e backend/[standard] || \
         "pydantic>=2.7" \
         "pydantic-settings>=2.3" \
         "openai>=1.30" \
-        "mcp>=1.0" \
+        "mcp>=2.3" \
         "python-dateutil>=2.9"
 
 # Copy backend source

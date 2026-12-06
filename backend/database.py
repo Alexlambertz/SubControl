@@ -75,7 +75,13 @@ async def get_db(request: Request) -> AsyncGenerator[aiosqlite.Connection, None]
             if conn is None:
                 conn = await _create_connection()
                 state.db_conn = conn
-    yield conn
+    try:
+        yield conn
+    except BaseException:
+        # The connection is shared app-wide: discard anything a failed request
+        # left uncommitted so the next request's commit cannot persist it.
+        await conn.rollback()
+        raise
 
 
 async def close_db(app) -> None:

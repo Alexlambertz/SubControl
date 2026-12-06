@@ -80,3 +80,17 @@ class TestStaticCacheHeaders:
         resp = await client.get("/assets/index-abc123.js")
         assert resp.status_code == 200
         assert resp.headers["cache-control"] == "public, max-age=31536000, immutable"
+
+
+class TestPathTraversal:
+    async def test_cannot_read_files_outside_static_dir(
+        self, built_frontend, client: AsyncClient
+    ) -> None:
+        secret = STATIC_DIR.parent / "traversal-secret.txt"
+        secret.write_text("TOP-SECRET")
+        try:
+            for path in ("/..%2Ftraversal-secret.txt", "/%2e%2e/traversal-secret.txt"):
+                resp = await client.get(path)
+                assert "TOP-SECRET" not in resp.text
+        finally:
+            secret.unlink()

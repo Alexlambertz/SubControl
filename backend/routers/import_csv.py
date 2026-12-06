@@ -23,6 +23,8 @@ from fastapi.responses import StreamingResponse
 
 from backend.database import get_db, get_db_path
 from backend.dependencies import CurrentUser, get_current_user
+from backend.services.tasks import spawn
+from backend.services.validation import csv_safe_cell, safe_filename_part
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +84,7 @@ async def import_subscriptions(
     # Kick off logo fetching in the background for newly imported subscriptions
     if result["imported"] > 0:
         from backend.services.logo_fetch import refresh_logos_for_bucket
-        asyncio.create_task(
+        spawn(
             refresh_logos_for_bucket(bucket_id, get_db_path(), only_missing=True)
         )
 
@@ -119,7 +121,7 @@ async def refresh_subscription_logos(
     subscription_count = row["n"] if row else 0
 
     from backend.services.logo_fetch import refresh_logos_for_bucket
-    asyncio.create_task(
+    spawn(
         refresh_logos_for_bucket(bucket_id, get_db_path(), only_missing=False)
     )
 
@@ -180,10 +182,10 @@ async def export_subscriptions(
     writer = csv.DictWriter(output, fieldnames=_EXPORT_COLUMNS, lineterminator="\n")
     writer.writeheader()
     for row in rows:
-        writer.writerow({k: (row[k] or "") for k in _EXPORT_COLUMNS})
+        writer.writerow({k: csv_safe_cell(row[k] or "") for k in _EXPORT_COLUMNS})
 
     csv_bytes = output.getvalue().encode("utf-8")
-    filename = f"{bucket_name.replace(' ', '_')}_subscriptions.csv"
+    filename = f"{safe_filename_part(bucket_name)}_subscriptions.csv"
 
     logger.info("CSV export for bucket %s: %d rows", bucket_id, len(rows))
 

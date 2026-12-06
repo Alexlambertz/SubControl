@@ -37,6 +37,8 @@ try:
 except ImportError:  # pragma: no cover
     AsyncOpenAI = None  # type: ignore[assignment,misc]
 
+from backend.services.tasks import spawn
+
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -399,7 +401,7 @@ async def _ensure_owner(db: aiosqlite.Connection, bucket_id: str, name: str) -> 
 
 
 async def _tool_create_subscription(db_path: str, args: dict[str, Any]) -> dict[str, Any]:
-    logger.info("Tool create_subscription: %s", args)
+    logger.info("Tool create_subscription: fields=%s", sorted(args))
     bucket_id = args.get("bucket_id", "")
 
     async with aiosqlite.connect(db_path) as db:
@@ -469,13 +471,13 @@ async def _tool_create_subscription(db_path: str, args: dict[str, Any]) -> dict[
                     await _db.commit()
                 logger.info("Logo stored for subscription %s: %s", sub_id, url)
 
-        asyncio.create_task(_fetch_and_store())
+        spawn(_fetch_and_store())
 
     return {"id": sub_id, "name": args["name"], "created": True}
 
 
 async def _tool_update_subscription(db_path: str, args: dict[str, Any]) -> dict[str, Any]:
-    logger.info("Tool update_subscription: %s", args)
+    logger.info("Tool update_subscription: fields=%s", sorted(args))
     sub_id = args.get("subscription_id", "")
     bucket_id = args.get("bucket_id", "")
 
@@ -533,7 +535,7 @@ async def _tool_update_subscription(db_path: str, args: dict[str, Any]) -> dict[
 
 
 async def _tool_create_insurance(db_path: str, args: dict[str, Any]) -> dict[str, Any]:
-    logger.info("Tool create_insurance: %s", args)
+    logger.info("Tool create_insurance: fields=%s", sorted(args))
     bucket_id = args.get("bucket_id", "")
 
     async with aiosqlite.connect(db_path) as db:
@@ -588,7 +590,7 @@ async def _tool_create_insurance(db_path: str, args: dict[str, Any]) -> dict[str
 
 
 async def _tool_update_insurance(db_path: str, args: dict[str, Any]) -> dict[str, Any]:
-    logger.info("Tool update_insurance: %s", args)
+    logger.info("Tool update_insurance: fields=%s", sorted(args))
     ins_id = args.get("insurance_id", "")
     bucket_id = args.get("bucket_id", "")
 
@@ -748,9 +750,25 @@ async def _tool_create_subscriptions_bulk(
                         )
                         await logo_db.commit()
 
-        asyncio.create_task(_fetch_logos())
+        spawn(_fetch_logos())
 
     return {"imported": imported, "failed": failed}
+
+
+async def _user_can_access_bucket(
+    db_path: str, user_id: str, is_admin: bool, bucket_id: Any
+) -> bool:
+    """Admins may use any existing bucket; others only buckets assigned to them."""
+    if not isinstance(bucket_id, str) or not bucket_id or not user_id:
+        return False
+    if is_admin:
+        return True
+    async with aiosqlite.connect(db_path) as db:
+        cur = await db.execute(
+            "SELECT 1 FROM user_buckets WHERE user_id = ? AND bucket_id = ?",
+            (user_id, bucket_id),
+        )
+        return await cur.fetchone() is not None
 
 
 async def _dispatch_tool(
@@ -758,13 +776,25 @@ async def _dispatch_tool(
     name: str,
     arguments_json: str,
     csv_content: str | None = None,
+    user_id: str = "",
+    is_admin: bool = False,
 ) -> dict[str, Any]:
-    """Parse arguments and dispatch to the correct tool handler."""
+    """Parse arguments and dispatch to the correct tool handler.
+
+    The bucket_id comes from model output (which uploaded documents or CSV text
+    can steer), so every write is checked against the *user's* bucket access here.
+    """
     try:
         args = json.loads(arguments_json)
     except json.JSONDecodeError as exc:
         logger.error("Invalid tool arguments JSON for %s: %s", name, exc)
         return {"error": f"Invalid arguments: {exc}"}
+    if not isinstance(args, dict):
+        return {"error": "Invalid arguments: expected a JSON object"}
+
+    if not await _user_can_access_bucket(db_path, user_id, is_admin, args.get("bucket_id")):
+        logger.warning("Tool %s denied: user %s has no access to the bucket", name, user_id)
+        return {"error": "You do not have access to that bucket."}
 
     try:
         if name == "create_subscription":
@@ -797,6 +827,8 @@ async def _run_streaming_call(
     use_tools: bool = True,
     tools: list[dict[str, Any]] | None = None,
     csv_content: str | None = None,
+    user_id: str = "",
+    is_admin: bool = False,
 ) -> AsyncGenerator[str, None]:
     """
     Make a single streaming chat-completion call.
@@ -884,7 +916,12 @@ async def _run_streaming_call(
 
     for tc in (tool_calls[i] for i in sorted(tool_calls)):
         result = await _dispatch_tool(
-            db_path, tc["name"], tc["arguments"], csv_content=csv_content
+            db_path,
+            tc["name"],
+            tc["arguments"],
+            csv_content=csv_content,
+            user_id=user_id,
+            is_admin=is_admin,
         )
         if "error" in result:
             logger.error("Tool %s error: %s", tc["name"], result["error"])
@@ -898,7 +935,14 @@ async def _run_streaming_call(
 
     # ---- Follow-up streaming call with tool results ------------------------
     async for chunk in _run_streaming_call(
-        client, model, messages, db_path, use_tools=False, csv_content=csv_content
+        client,
+        model,
+        messages,
+        db_path,
+        use_tools=False,
+        csv_content=csv_content,
+        user_id=user_id,
+        is_admin=is_admin,
     ):
         yield chunk
 
@@ -1069,6 +1113,7 @@ async def stream_chat_response(
     async for chunk in _run_streaming_call(
         client, model, chat_messages, db_path,
         tools=active_tools, csv_content=csv_content,
+        user_id=user_id, is_admin=is_admin,
     ):
         yield chunk
 

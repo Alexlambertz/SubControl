@@ -51,6 +51,8 @@ def create_app() -> FastAPI:
             "Set the SECRET_KEY environment variable."
         )
 
+    mcp_holder: list = []
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):  # type: ignore[type-arg]
         """Run startup tasks before serving requests."""
@@ -63,7 +65,12 @@ def create_app() -> FastAPI:
         logger.info("Applying database migrations to %s …", db_path)
         await apply_pending_migrations(db_path)
         logger.info("Migrations complete. SubControl is ready.")
-        yield
+        if mcp_holder:
+            # The MCP SDK's session manager must run for the app's lifetime.
+            async with mcp_holder[0].session_manager.run():
+                yield
+        else:
+            yield
 
         from backend.database import close_db
         await close_db(app)
@@ -113,10 +120,26 @@ def create_app() -> FastAPI:
 
     app.add_middleware(SecurityHeadersMiddleware)
 
+    if settings.mcp_enabled:
+        from backend.mcp_http.cors import McpCorsMiddleware
+
+        app.add_middleware(McpCorsMiddleware)
+
     # ------------------------------------------------------------------
     # API routers
     # ------------------------------------------------------------------
     _register_routers(app)
+
+    # ------------------------------------------------------------------
+    # Remote MCP endpoint (/mcp) + OAuth protected-resource metadata.
+    # Must be mounted before the SPA catch-all below.
+    # ------------------------------------------------------------------
+    if settings.mcp_enabled:
+        from backend.mcp_http import mount_mcp
+        from backend.mcp_http.metadata import router as mcp_metadata_router
+
+        app.include_router(mcp_metadata_router)
+        mcp_holder.append(mount_mcp(app))
 
     # ------------------------------------------------------------------
     # Serve built React SPA (only when the dist directory exists)
@@ -167,8 +190,9 @@ def create_app() -> FastAPI:
         @app.get("/{full_path:path}", include_in_schema=False)
         async def serve_spa(full_path: str) -> FileResponse:  # type: ignore[return]
             """Serve static files or fall back to the SPA index."""
-            candidate = static_dir / full_path
-            if candidate.is_file():
+            candidate = (static_dir / full_path).resolve()
+            # Reject anything that escapes the static dir (e.g. ``..%2F`` tricks).
+            if candidate.is_relative_to(static_dir.resolve()) and candidate.is_file():
                 return FileResponse(str(candidate), headers=_NO_CACHE_HEADERS)
             return FileResponse(
                 str(static_dir / "index.html"), headers=_NO_CACHE_HEADERS

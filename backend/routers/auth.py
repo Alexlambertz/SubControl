@@ -100,29 +100,25 @@ async def login(
     """
     now = datetime.now(timezone.utc).isoformat()
 
-    # Check if any users exist yet (determines admin promotion)
-    async with db.execute("SELECT COUNT(*) FROM users") as cur:
-        count_row = await cur.fetchone()
-        is_first_user = (count_row[0] == 0)
-
-    is_admin = user.is_admin or is_first_user
-
-    await db.execute(
+    # Decide "first user" inside the INSERT itself so two concurrent first
+    # logins cannot both be promoted to admin.
+    async with db.execute(
         """
         INSERT INTO users (id, username, is_admin, last_login)
-        VALUES (?, ?, ?, ?)
+        VALUES (?, ?, CASE WHEN (SELECT COUNT(*) FROM users) = 0 THEN 1 ELSE ? END, ?)
         ON CONFLICT(id) DO UPDATE SET
             username   = excluded.username,
             is_admin   = CASE WHEN is_admin = 1 THEN 1 ELSE excluded.is_admin END,
             last_login = excluded.last_login
+        RETURNING is_admin
         """,
-        (user.id, user.username, int(is_admin), now),
-    )
+        (user.id, user.username, int(user.is_admin), now),
+    ) as cur:
+        row = await cur.fetchone()
+    is_admin = bool(row["is_admin"])
     await db.commit()
 
-    logger.info(
-        "User %r logged in (admin=%s, first_user=%s)", user.username, is_admin, is_first_user
-    )
+    logger.info("User logged in (id=%s, admin=%s)", user.id, is_admin)
 
     return UserProfile(
         id=user.id,

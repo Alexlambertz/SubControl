@@ -33,6 +33,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, field_validator
 
 from backend.database import get_db
+from backend.services.tasks import spawn
 from backend.dependencies import CurrentUser, get_current_user
 from backend.services.ai_extract import analyze_attachment_for_updates
 from backend.services.attachments import (
@@ -40,6 +41,7 @@ from backend.services.attachments import (
     delete_attachment_file,
     save_attachment,
 )
+from backend.services import validation as v
 from backend.services.history import (
     SUBSCRIPTION_HISTORY_FIELDS,
     HistoryEntryResponse,
@@ -72,10 +74,33 @@ class SubscriptionCreate(BaseModel):
 
     @field_validator("name")
     @classmethod
-    def name_not_empty(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("Subscription name must not be empty")
-        return v.strip()
+    def name_not_empty(cls, val: str) -> str:
+        return v.required_text(val, "Subscription name must not be empty")
+
+    @field_validator("provider_name")
+    @classmethod
+    def provider_not_empty(cls, val: str) -> str:
+        return v.required_text(val, "Provider name must not be empty")
+
+    @field_validator("category_name", "owner_name")
+    @classmethod
+    def names_clean(cls, val: Optional[str]) -> Optional[str]:
+        return v.clean_text(val)
+
+    @field_validator("recurring_date", "end_date")
+    @classmethod
+    def dates_valid(cls, val: Optional[str]) -> Optional[str]:
+        return v.iso_date(val)
+
+    @field_validator("amount")
+    @classmethod
+    def amount_ok(cls, val: float) -> float:
+        return v.amount_value(val)  # type: ignore[return-value]
+
+    @field_validator("currency")
+    @classmethod
+    def currency_ok(cls, val: str) -> str:
+        return v.currency_code(val)  # type: ignore[return-value]
 
     @field_validator("recurring_interval")
     @classmethod
@@ -98,6 +123,31 @@ class SubscriptionUpdate(BaseModel):
     category_name: Optional[str] = None
     owner_name: Optional[str] = None
     image_url: Optional[str] = None
+
+    @field_validator("name")
+    @classmethod
+    def name_not_blank(cls, val: Optional[str]) -> Optional[str]:
+        return v.optional_non_blank(val, "Subscription name must not be empty")
+
+    @field_validator("provider_name")
+    @classmethod
+    def provider_not_blank(cls, val: Optional[str]) -> Optional[str]:
+        return v.optional_non_blank(val, "Provider name must not be empty")
+
+    @field_validator("recurring_date", "end_date")
+    @classmethod
+    def dates_valid(cls, val: Optional[str]) -> Optional[str]:
+        return v.iso_date(val)
+
+    @field_validator("amount")
+    @classmethod
+    def amount_ok(cls, val: Optional[float]) -> Optional[float]:
+        return v.amount_value(val)
+
+    @field_validator("currency")
+    @classmethod
+    def currency_ok(cls, val: Optional[str]) -> Optional[str]:
+        return v.currency_code(val)
 
     @field_validator("recurring_interval")
     @classmethod
@@ -234,12 +284,12 @@ async def _get_or_create_provider(
         row = await cur.fetchone()
     if row:
         return row["id"]
-    async with db.execute(
-        "INSERT INTO providers (name) VALUES (?) RETURNING id", (name,)
-    ) as cur:
-        row = await cur.fetchone()
+    # INSERT OR IGNORE + re-select: two concurrent requests creating the same new
+    # name must not trip the UNIQUE constraint and return a 500.
+    await db.execute("INSERT OR IGNORE INTO providers (name) VALUES (?)", (name,))
     await db.commit()
-    return row["id"]
+    async with db.execute("SELECT id FROM providers WHERE name = ?", (name,)) as cur:
+        return (await cur.fetchone())["id"]
 
 
 async def _get_or_create_category(
@@ -252,12 +302,10 @@ async def _get_or_create_category(
         row = await cur.fetchone()
     if row:
         return row["id"]
-    async with db.execute(
-        "INSERT INTO categories (name) VALUES (?) RETURNING id", (name,)
-    ) as cur:
-        row = await cur.fetchone()
+    await db.execute("INSERT OR IGNORE INTO categories (name) VALUES (?)", (name,))
     await db.commit()
-    return row["id"]
+    async with db.execute("SELECT id FROM categories WHERE name = ?", (name,)) as cur:
+        return (await cur.fetchone())["id"]
 
 
 async def _get_or_create_owner(
@@ -270,13 +318,14 @@ async def _get_or_create_owner(
         row = await cur.fetchone()
     if row:
         return row["id"]
-    async with db.execute(
-        "INSERT INTO owners (bucket_id, name) VALUES (?, ?) RETURNING id",
-        (bucket_id, name),
-    ) as cur:
-        row = await cur.fetchone()
+    await db.execute(
+        "INSERT OR IGNORE INTO owners (bucket_id, name) VALUES (?, ?)", (bucket_id, name)
+    )
     await db.commit()
-    return row["id"]
+    async with db.execute(
+        "SELECT id FROM owners WHERE bucket_id = ? AND name = ?", (bucket_id, name)
+    ) as cur:
+        return (await cur.fetchone())["id"]
 
 
 async def _update_logo(sub_id: str, provider_name: str, db_path: str) -> None:
@@ -411,7 +460,7 @@ async def create_subscription(
 
     # Fire-and-forget logo fetch
     from backend.database import get_db_path
-    asyncio.create_task(
+    spawn(
         _update_logo(sub_id, body.provider_name, get_db_path())
     )
 
@@ -561,7 +610,7 @@ async def _apply_subscription_update(
     # Fire-and-forget logo refresh if provider changed
     if body.provider_name is not None:
         from backend.database import get_db_path
-        asyncio.create_task(
+        spawn(
             _update_logo(sub_id, body.provider_name, get_db_path())
         )
 

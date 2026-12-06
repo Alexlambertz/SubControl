@@ -39,11 +39,14 @@ every2weeks → weekly         (approximate — not ideal, but avoids rejection)
 
 from __future__ import annotations
 
+import ipaddress
 import logging
+import socket
 from typing import Any
 
 import aiosqlite
 import httpx
+from urllib.parse import urljoin, urlparse
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +71,35 @@ _INTERVAL_MAP: dict[str, str] = {
 
 VALID_INTERVALS = {"daily", "weekly", "monthly", "quarterly", "half-year", "yearly"}
 
+
+
+def _is_internal(addr: "ipaddress.IPv4Address | ipaddress.IPv6Address") -> bool:
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
+        addr = addr.ipv4_mapped
+    return (
+        addr.is_private or addr.is_loopback or addr.is_link_local
+        or addr.is_reserved or addr.is_multicast or addr.is_unspecified
+    )
+
+
+def ensure_public_url(url: str) -> None:
+    """Raise ValueError unless *url* is http(s) and every address its host
+    resolves to (IPv4 and IPv6) is public.  Called before every request hop,
+    so redirects to internal addresses are caught as well."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("url must start with http:// or https://")
+    host = parsed.hostname
+    try:
+        addrs = [ipaddress.ip_address(host)]
+    except ValueError:
+        try:
+            infos = socket.getaddrinfo(host, parsed.port or None, proto=socket.IPPROTO_TCP)
+        except socket.gaierror:
+            return  # unresolvable: the request itself will fail, nothing to reach
+        addrs = [ipaddress.ip_address(i[4][0]) for i in infos]
+    if any(_is_internal(a) for a in addrs):
+        raise ValueError("Private or internal addresses are not allowed")
 
 def _normalise_interval(raw: str | None) -> str | None:
     """Map a Wallos payment_cycle string to a SubControl interval, or None."""
@@ -200,6 +232,7 @@ async def import_from_wallos(
     db: aiosqlite.Connection,
     *,
     skip_inactive: bool = True,
+    skip_duplicates: bool = True,
     timeout: float = 15.0,
 ) -> dict:
     """
@@ -242,12 +275,22 @@ async def import_from_wallos(
     }
 
     try:
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
-            resp = await client.get(
-                url,
-                params={"api_key": api_key},
-                headers=headers,
-            )
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+            target = url
+            resp = None
+            for _hop in range(4):  # follow a few redirects, re-checking each hop
+                ensure_public_url(target)
+                resp = await client.get(
+                    target,
+                    params={"api_key": api_key} if target == url else None,
+                    headers=headers,
+                )
+                if resp.is_redirect and resp.headers.get("location"):
+                    target = urljoin(target, resp.headers["location"])
+                    continue
+                break
+            else:
+                raise ValueError("Wallos redirected too many times")
             resp.raise_for_status()
             payload = resp.json()
     except httpx.HTTPStatusError as exc:
@@ -293,8 +336,23 @@ async def import_from_wallos(
     logger.info("Wallos returned %d subscription(s)", len(raw_subs))
 
     skipped = 0
+    duplicates = 0
     failed: list[dict] = []
     valid_subs: list[dict] = []
+
+    # A subscription with the same name and provider already in this bucket (or
+    # earlier in this batch) counts as already imported: re-running is safe.
+    seen: set[tuple[str, str]] = set()
+    if skip_duplicates:
+        async with db.execute(
+            """
+            SELECT lower(s.name) AS n, lower(coalesce(p.name, '')) AS p
+            FROM subscriptions s LEFT JOIN providers p ON s.provider_id = p.id
+            WHERE s.bucket_id = ?
+            """,
+            (bucket_id,),
+        ) as cur:
+            seen = {(r["n"], r["p"]) for r in await cur.fetchall()}
     needed_providers: set[str] = set()
     needed_categories: set[str] = set()
 
@@ -310,6 +368,13 @@ async def import_from_wallos(
         if skip_inactive and sub["inactive"]:
             skipped += 1
             continue
+
+        key = (sub["name"].lower(), sub["provider_name"].lower())
+        if skip_duplicates:
+            if key in seen:
+                duplicates += 1
+                continue
+            seen.add(key)
 
         needed_providers.add(sub["provider_name"])
         if sub["category_name"]:
@@ -354,7 +419,7 @@ async def import_from_wallos(
 
     await db.commit()
     logger.info(
-        "Wallos import complete: %d imported, %d skipped, %d failed",
-        imported, skipped, len(failed),
+        "Wallos import complete: %d imported, %d skipped, %d duplicates, %d failed",
+        imported, skipped, duplicates, len(failed),
     )
-    return {"imported": imported, "skipped": skipped, "failed": failed}
+    return {"imported": imported, "skipped": skipped, "duplicates": duplicates, "failed": failed}

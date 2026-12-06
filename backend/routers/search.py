@@ -37,13 +37,14 @@ async def search(
 
     Returns a dict with ``query`` and ``results`` (list of typed result objects).
     """
-    pattern = f"%{q}%"
+    escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    pattern = f"%{escaped}%"
     results: list[dict] = []
 
     # ── Buckets — only those the user can access ──────────────────────────────
     if user.is_admin:
         bucket_query = (
-            "SELECT id, name FROM buckets WHERE name LIKE ? COLLATE NOCASE ORDER BY name LIMIT ?",
+            "SELECT id, name FROM buckets WHERE name LIKE ? ESCAPE '\\' COLLATE NOCASE ORDER BY name LIMIT ?",
             (pattern, limit),
         )
     else:
@@ -53,7 +54,7 @@ async def search(
             FROM   buckets b
             JOIN   user_buckets ub ON ub.bucket_id = b.id
             WHERE  ub.user_id = ?
-              AND  b.name LIKE ? COLLATE NOCASE
+              AND  b.name LIKE ? ESCAPE '\\' COLLATE NOCASE
             ORDER  BY b.name
             LIMIT  ?
             """,
@@ -94,9 +95,9 @@ async def search(
         LEFT   JOIN buckets    b ON s.bucket_id   = b.id
         LEFT   JOIN providers  p ON s.provider_id = p.id
         LEFT   JOIN categories c ON s.category_id = c.id
-        WHERE  (  s.name LIKE ?  COLLATE NOCASE
-               OR p.name LIKE ?  COLLATE NOCASE
-               OR c.name LIKE ?  COLLATE NOCASE
+        WHERE  (  s.name LIKE ?  ESCAPE '\\' COLLATE NOCASE
+               OR p.name LIKE ?  ESCAPE '\\' COLLATE NOCASE
+               OR c.name LIKE ?  ESCAPE '\\' COLLATE NOCASE
                )
         {sub_access}
         ORDER  BY s.name

@@ -11,8 +11,11 @@ class Settings(BaseSettings):
     """Central settings object — read from .env or environment variables."""
 
     # General
-    dev_mode: bool = True
-    """When True: auth is disabled and a dummy admin user is injected."""
+    dev_mode: bool = False
+    """
+    When True: auth is disabled and a dummy admin user is injected.
+    Off by default (secure by default); opt in with DEV_MODE=true for local development.
+    """
 
     database_url: str = "sqlite+aiosqlite:///./data/subcontrol.db"
     """SQLite connection string.  The directory must exist before startup."""
@@ -48,9 +51,30 @@ class Settings(BaseSettings):
     ai_api_key: str = ""
     ai_model: str = ""
 
-    # MCP server
+    # Legacy stdio MCP server (mcp_server/) — talks to the REST API over HTTP.
     subcontrol_api_url: str = "http://localhost:8000"
     subcontrol_api_key: str = ""
+
+    # Remote MCP endpoint (Streamable HTTP at /mcp) for Claude custom connectors.
+    mcp_enabled: bool = False
+    """Mount /mcp and the OAuth protected-resource metadata."""
+
+    public_base_url: str = ""
+    """
+    Public https URL of this deployment, e.g. 'https://subcontrol.example.com'.
+    The canonical MCP resource is '<public_base_url>/mcp'; access tokens must
+    carry it as audience.  Required when MCP_ENABLED=true outside DEV_MODE.
+    """
+
+    mcp_oidc_issuer_url: str = ""
+    """
+    Issuer of the OAuth provider that issues MCP access tokens, when it differs
+    from OIDC_ISSUER_URL (authentik gives every provider its own issuer, e.g.
+    '.../application/o/subcontrol-mcp/').  Defaults to OIDC_ISSUER_URL.
+    """
+
+    mcp_allowed_origins: str = "https://claude.ai,https://claude.com"
+    """Comma-separated browser origins allowed to call /mcp (CORS, no credentials)."""
 
     model_config = SettingsConfigDict(
         env_file=Path(__file__).parent.parent / ".env",

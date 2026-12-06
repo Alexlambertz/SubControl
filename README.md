@@ -66,7 +66,7 @@ cd frontend && npm run test:e2e
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DEV_MODE` | `true` | Skip OIDC auth — for local dev only |
+| `DEV_MODE` | `false` | Skip OIDC auth — for local dev only (`DEV_MODE=true`) |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./subcontrol.db` | SQLite connection string |
 | `SECRET_KEY` | `dev-secret` | JWT signing key (change in production) |
 | `OIDC_ISSUER_URL` | — | Keycloak realm URL |

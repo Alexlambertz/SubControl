@@ -15,7 +15,7 @@ from typing import Literal
 import aiosqlite
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.database import get_db, get_db_path
 from backend.dependencies import CurrentUser, get_current_user
@@ -26,14 +26,15 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 class HistoryMessage(BaseModel):
     role: Literal["user", "assistant"]
-    content: str
+    content: str = Field(max_length=32_000)
 
 
 class ChatRequest(BaseModel):
-    message: str
-    history: list[HistoryMessage] = []
+    # Bounds keep a single request from sending an unbounded prompt to a paid model.
+    message: str = Field(max_length=8_000)
+    history: list[HistoryMessage] = Field(default_factory=list, max_length=100)
     bucket_id: str | None = None
-    csv_content: str | None = None  # raw text of an attached CSV file
+    csv_content: str | None = Field(default=None, max_length=1_000_000)  # raw CSV text
     conversation_id: str | None = None  # omit to start a new conversation
 
 
@@ -136,7 +137,16 @@ async def chat_message(
     history = [{"role": m.role, "content": m.content} for m in payload.history]
 
     conversation_id = payload.conversation_id
-    if not conversation_id:
+    if conversation_id:
+        # Only append to a conversation the caller owns.
+        async with aiosqlite.connect(db_path) as own_db:
+            cur = await own_db.execute(
+                "SELECT 1 FROM chat_conversations WHERE id = ? AND user_id = ?",
+                (conversation_id, current_user.id),
+            )
+            if await cur.fetchone() is None:
+                raise HTTPException(status_code=404, detail="Conversation not found")
+    else:
         conversation_id = await _create_conversation(
             db_path, current_user.id, _make_title(payload.message)
         )

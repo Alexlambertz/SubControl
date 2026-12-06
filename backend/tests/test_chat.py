@@ -492,3 +492,44 @@ class TestChatConversations:
 
         del_res = await client.delete("/api/chat/conversations/other-conv-id")
         assert del_res.status_code == 404
+
+
+class TestChatAccessControl:
+    async def test_cannot_write_into_foreign_conversation(self, client) -> None:
+        import aiosqlite
+        from backend.database import get_db_path
+
+        async with aiosqlite.connect(get_db_path()) as raw:
+            await raw.execute(
+                "INSERT INTO users (id, username, is_admin) VALUES ('someone-else', 'x', 0)"
+            )
+            await raw.execute(
+                "INSERT INTO chat_conversations (id, user_id, title) VALUES ('c-foreign', 'someone-else', 't')"
+            )
+            await raw.commit()
+        resp = await client.post(
+            "/api/chat/message", json={"message": "hi", "conversation_id": "c-foreign"}
+        )
+        assert resp.status_code == 404
+
+    async def test_tool_writes_require_bucket_membership(self, client) -> None:
+        import aiosqlite
+        from backend.database import get_db_path
+        from backend.services import ai_chat
+
+        db_path = get_db_path()
+        async with aiosqlite.connect(db_path) as raw:
+            await raw.execute("INSERT INTO buckets (id, name) VALUES ('b-foreign', 'F')")
+            await raw.execute("INSERT INTO users (id, username, is_admin) VALUES ('u-member', 'm', 0)")
+            await raw.commit()
+        args = '{"bucket_id": "b-foreign", "name": "X", "provider_name": "P", "recurring_interval": "monthly", "amount": 1}'
+        denied = await ai_chat._dispatch_tool(db_path, "create_subscription", args, user_id="u-member")
+        assert "access" in denied["error"].lower()
+        # Admins and assigned members may write.
+        async with aiosqlite.connect(db_path) as raw:
+            await raw.execute("INSERT INTO user_buckets (user_id, bucket_id) VALUES ('u-member', 'b-foreign')")
+            await raw.commit()
+        ok = await ai_chat._dispatch_tool(db_path, "create_subscription", args, user_id="u-member")
+        assert "error" not in ok, ok
+        admin = await ai_chat._dispatch_tool(db_path, "create_subscription", args, user_id="u-admin", is_admin=True)
+        assert "error" not in admin, admin

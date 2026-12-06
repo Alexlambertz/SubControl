@@ -276,3 +276,67 @@ class TestWallosEndpoint:
         assert body["imported"] == 1
         assert len(body["failed"]) == 1
         assert body["failed"][0]["name"] == "Bad"
+
+
+class TestSsrfGuard:
+    def test_blocks_internal_addresses(self) -> None:
+        import pytest
+        from backend.services.wallos_import import ensure_public_url
+
+        for url in (
+            "http://127.0.0.1/", "http://10.0.0.5:8080", "http://169.254.169.254/latest",
+            "http://[::1]/", "http://[::ffff:127.0.0.1]/", "http://0.0.0.0/",
+        ):
+            with pytest.raises(ValueError):
+                ensure_public_url(url)
+
+    def test_allows_public_ip_literal(self) -> None:
+        from backend.services.wallos_import import ensure_public_url
+
+        ensure_public_url("https://93.184.216.34/")
+
+    async def test_redirect_to_internal_address_is_blocked(self, monkeypatch) -> None:
+        import httpx
+        import pytest
+        import respx
+        from backend.services import wallos_import
+
+        monkeypatch.setattr(wallos_import, "ensure_public_url", wallos_import.ensure_public_url)
+        with respx.mock:
+            respx.get("https://93.184.216.34/api/subscriptions").mock(
+                return_value=httpx.Response(302, headers={"location": "http://169.254.169.254/x"})
+            )
+            with pytest.raises(ValueError, match="not allowed"):
+                await wallos_import.import_from_wallos(
+                    base_url="https://93.184.216.34", api_key="k", bucket_id="b",
+                    db=None,  # type: ignore[arg-type]
+                )
+
+
+class TestWallosDuplicates:
+    async def _run(self, client: AsyncClient, bucket_id: str, **extra):
+        with respx.mock:
+            respx.get(f"{WALLOS_URL}/api/subscriptions").mock(
+                return_value=httpx.Response(200, json=WALLOS_RESPONSE)
+            )
+            res = await client.post(
+                "/api/import/wallos",
+                json={"url": WALLOS_URL, "api_key": "tok", "bucket_id": bucket_id, **extra},
+            )
+        assert res.status_code == 200, res.text
+        return res.json()
+
+    async def test_rerun_skips_already_imported(self, client: AsyncClient) -> None:
+        bucket_id = (await client.post("/api/buckets", json={"name": "WDup"})).json()["id"]
+        first = await self._run(client, bucket_id)
+        second = await self._run(client, bucket_id)
+        assert first["imported"] == 2 and first["duplicates"] == 0
+        assert second["imported"] == 0 and second["duplicates"] == 2
+        subs = await client.get(f"/api/buckets/{bucket_id}/subscriptions")
+        assert len(subs.json()) == 2
+
+    async def test_duplicates_can_be_allowed(self, client: AsyncClient) -> None:
+        bucket_id = (await client.post("/api/buckets", json={"name": "WDup2"})).json()["id"]
+        await self._run(client, bucket_id)
+        again = await self._run(client, bucket_id, skip_duplicates=False)
+        assert again["imported"] == 2

@@ -595,3 +595,43 @@ class TestExportInsurances:
     ) -> None:
         resp = await client.get("/api/buckets/does-not-exist/insurances/export")
         assert resp.status_code == 404
+
+
+class TestMigrateKeepsData:
+    async def test_owner_and_documents_carry_over(self, client) -> None:
+        import aiosqlite
+        from backend.database import get_db_path
+        from backend.services.attachments import attachments_dir
+
+        bucket = (await client.post("/api/buckets", json={"name": "Mig"})).json()["id"]
+        sub = (
+            await client.post(
+                f"/api/buckets/{bucket}/subscriptions",
+                json={"name": "Car cover", "provider_name": "Acme", "recurring_interval": "monthly",
+                      "amount": 30, "owner_name": "Alex"},
+            )
+        ).json()["id"]
+        rel = f"{sub}/policy.pdf"
+        path = attachments_dir() / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"%PDF-1.4")
+        async with aiosqlite.connect(get_db_path()) as raw:
+            await raw.execute(
+                "INSERT INTO subscription_attachments (subscription_id, filename, content_type, size_bytes, storage_path)"
+                " VALUES (?, 'policy.pdf', 'application/pdf', 8, ?)",
+                (sub, rel),
+            )
+            await raw.commit()
+        try:
+            resp = await client.post(
+                f"/api/buckets/{bucket}/subscriptions/{sub}/migrate-to-insurance",
+                json={"insurer": "Acme Insurance"},
+            )
+            assert resp.status_code == 201, resp.text
+            ins = resp.json()
+            assert ins["owner_name"] == "Alex"
+            assert [a["filename"] for a in ins["attachments"]] == ["policy.pdf"]
+            assert path.exists()  # file still referenced by the insurance
+            assert (await client.get(f"/api/buckets/{bucket}/subscriptions")).json() == []
+        finally:
+            path.unlink(missing_ok=True)

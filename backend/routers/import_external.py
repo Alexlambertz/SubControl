@@ -11,17 +11,16 @@ More importers can be added here as additional POST endpoints under /api/import/
 
 from __future__ import annotations
 
-import ipaddress
 import logging
-import socket
-from urllib.parse import urlparse
 
 import aiosqlite
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
 
 from backend.database import get_db
+from backend.services.tasks import spawn
 from backend.dependencies import CurrentUser, get_current_user
+from backend.services.wallos_import import ensure_public_url
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +37,7 @@ class WallosImportRequest(BaseModel):
     api_key: str
     bucket_id: str
     skip_inactive: bool = True
+    skip_duplicates: bool = True
 
     @field_validator("url")
     @classmethod
@@ -47,24 +47,8 @@ class WallosImportRequest(BaseModel):
             raise ValueError("url must not be empty")
         if not v.startswith(("http://", "https://")):
             raise ValueError("url must start with http:// or https://")
-        # SSRF guard — block private/loopback/link-local addresses
-        parsed = urlparse(v)
-        hostname = parsed.hostname or ""
-        try:
-            addr = ipaddress.ip_address(hostname)
-            if addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_reserved:
-                raise ValueError("Private or internal IP addresses are not allowed")
-        except ValueError as exc:
-            # Not an IP literal — resolve hostname to check
-            if "not allowed" in str(exc):
-                raise
-            try:
-                ip_str = socket.gethostbyname(hostname)
-                addr = ipaddress.ip_address(ip_str)
-                if addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_reserved:
-                    raise ValueError("URL resolves to a private or internal address")
-            except socket.gaierror:
-                pass  # DNS will fail later; let httpx handle it
+        # SSRF guard — checked again on every request hop in the service
+        ensure_public_url(v)
         return v
 
     @field_validator("api_key")
@@ -78,6 +62,7 @@ class WallosImportRequest(BaseModel):
 class ImportResult(BaseModel):
     imported: int
     skipped: int
+    duplicates: int = 0
     failed: list[dict]
 
 
@@ -118,6 +103,7 @@ async def import_from_wallos(
             bucket_id=body.bucket_id,
             db=db,
             skip_inactive=body.skip_inactive,
+            skip_duplicates=body.skip_duplicates,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -138,7 +124,7 @@ async def import_from_wallos(
     from backend.services.logo_fetch import refresh_logos_for_bucket
 
     if result["imported"] > 0:
-        asyncio.create_task(
+        spawn(
             refresh_logos_for_bucket(body.bucket_id, get_db_path(), only_missing=True)
         )
 
