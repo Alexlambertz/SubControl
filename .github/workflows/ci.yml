@@ -47,7 +47,7 @@ jobs:
             "pydantic>=2.7" \
             "pydantic-settings>=2.3" \
             "openai>=1.30" \
-            "mcp>=1.0" \
+            "mcp>=2.3" \
             "python-dateutil>=2.9" \
             "pytest>=8.2" \
             "pytest-asyncio>=0.23" \
@@ -95,7 +95,8 @@ jobs:
   # ─────────────────────────────────────────────
   e2e-tests:
     name: E2E Tests (Playwright)
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which Playwright does not support yet.
+    runs-on: ubuntu-24.04
     needs: [backend-tests, frontend-tests]
 
     steps:
