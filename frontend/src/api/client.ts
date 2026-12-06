@@ -117,7 +117,11 @@ export async function getBlob(path: string): Promise<Blob> {
   return res.blob()
 }
 
-export async function postFormData<T>(path: string, formData: FormData): Promise<T> {
+export async function postFormData<T>(
+  path: string,
+  formData: FormData,
+  signal?: AbortSignal,
+): Promise<T> {
   const headers: Record<string, string> = {}
   if (_accessToken) {
     headers['Authorization'] = `Bearer ${_accessToken}`
@@ -126,6 +130,7 @@ export async function postFormData<T>(path: string, formData: FormData): Promise
     method: 'POST',
     headers,
     body: formData,
+    signal,
   })
   // Retry on 401 for form data too
   if (res.status === 401) {
@@ -133,7 +138,7 @@ export async function postFormData<T>(path: string, formData: FormData): Promise
     if (!refreshed) { clearSessionTokens(); window.location.href = '/'; throw new Error('Session expired') }
     const retryHeaders: Record<string, string> = {}
     if (_accessToken) retryHeaders['Authorization'] = `Bearer ${_accessToken}`
-    const retry = await fetch(`${BASE}${path}`, { method: 'POST', headers: retryHeaders, body: formData })
+    const retry = await fetch(`${BASE}${path}`, { method: 'POST', headers: retryHeaders, body: formData, signal })
     return handleResponse<T>(retry)
   }
   return handleResponse<T>(res)

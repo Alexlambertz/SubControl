@@ -6,15 +6,20 @@
  *   2. Add an entry to the TABS array below.
  */
 
-import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, Globe, Upload, Download, CheckCircle, AlertCircle, Shield, Sparkles } from 'lucide-react'
-import { bucketsApi } from '../../api/buckets'
+import { useRef, useState, type KeyboardEvent } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { FileText, Globe, Download, Shield, Sparkles } from 'lucide-react'
 import { subscriptionsApi } from '../../api/subscriptions'
 import { insurancesApi } from '../../api/insurances'
+import FileDropZone from '../../components/FileDropZone'
+import ImportResultCard from '../../components/ImportResultCard'
+import QueryError from '../../components/QueryError'
 import WallosImport from './WallosImport'
 import FindInsurancesPanel from './FindInsurancesPanel'
 import AiDocumentImportPanel from './AiDocumentImportPanel'
+import { BucketSelect } from './importShared'
+import { useBuckets } from './importHelpers'
 import type { ImportResult } from '../../types'
 
 // ---------------------------------------------------------------------------
@@ -22,14 +27,20 @@ import type { ImportResult } from '../../types'
 // ---------------------------------------------------------------------------
 
 const TABS = [
-  { id: 'ai-document',      label: 'AI Document Import', icon: Sparkles },
-  { id: 'csv',              label: 'CSV Import',        icon: FileText },
-  { id: 'wallos',           label: 'WallOS',            icon: Globe },
-  { id: 'find-insurances',  label: 'Find Insurances',   icon: Shield },
-  { id: 'export',           label: 'Export',            icon: Download },
+  { id: 'ai-document',     label: 'AI Document Import', icon: Sparkles },
+  { id: 'csv',             label: 'CSV Import',         icon: FileText },
+  { id: 'wallos',          label: 'Wallos',             icon: Globe },
+  { id: 'find-insurances', label: 'Find Insurances',    icon: Shield },
+  { id: 'export',          label: 'Export',             icon: Download },
 ] as const
 
 type TabId = (typeof TABS)[number]['id']
+
+const DEFAULT_TAB: TabId = 'ai-document'
+
+function isTabId(value: string | null): value is TabId {
+  return TABS.some((tab) => tab.id === value)
+}
 
 // ---------------------------------------------------------------------------
 // Inline CSV import panel (standalone variant — no modal wrapper)
@@ -37,22 +48,16 @@ type TabId = (typeof TABS)[number]['id']
 
 function CsvImportPanel() {
   const qc = useQueryClient()
+  const buckets = useBuckets()
   const [bucketId, setBucketId] = useState('')
-  const [dragging, setDragging] = useState(false)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<ImportResult | null>(null)
   const [error, setError] = useState('')
-
-  const { data: buckets = [] } = useQuery({
-    queryKey: ['buckets'],
-    queryFn: bucketsApi.list,
-  })
+  const busyRef = useRef(false)
 
   const handleFile = async (file: File) => {
-    if (!bucketId) {
-      setError('Please select a bucket first.')
-      return
-    }
+    if (!bucketId || busyRef.current) return
+    busyRef.current = true
     setLoading(true)
     setError('')
     setResult(null)
@@ -60,128 +65,67 @@ function CsvImportPanel() {
       const res = await subscriptionsApi.importCsv(bucketId, file)
       setResult(res)
       if (res.imported > 0) {
-        qc.invalidateQueries({ queryKey: ['subscriptions', bucketId] })
+        void qc.invalidateQueries({ queryKey: ['subscriptions', bucketId] })
       }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Import failed')
     } finally {
+      busyRef.current = false
       setLoading(false)
     }
   }
 
   return (
     <div className="space-y-6 max-w-xl">
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-gray-600">
         Upload a CSV file to bulk-import subscriptions into a bucket. Providers and
         categories are created automatically.
       </p>
 
       <div className="bg-white rounded-2xl border border-gray-200 p-6 space-y-4">
-        {/* Bucket selector */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Import into bucket <span className="text-red-500">*</span>
-          </label>
-          <select
-            value={bucketId}
-            onChange={(e) => setBucketId(e.target.value)}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
-          >
-            <option value="">Select a bucket…</option>
-            {buckets.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        {buckets.isError && <QueryError what="buckets" onRetry={() => void buckets.refetch()} />}
 
-        {/* Drop zone */}
-        <div
-          className={`border-2 border-dashed rounded-xl p-8 text-center transition ${
-            bucketId
-              ? dragging
-                ? 'border-blue-400 bg-blue-50 cursor-pointer'
-                : 'border-gray-200 hover:border-blue-300 cursor-pointer'
-              : 'border-gray-100 opacity-50 cursor-not-allowed'
-          }`}
-          onDragOver={(e) => {
-            if (!bucketId) return
-            e.preventDefault()
-            setDragging(true)
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault()
-            setDragging(false)
-            if (!bucketId) return
-            const file = e.dataTransfer.files[0]
-            if (file) handleFile(file)
-          }}
-          onClick={() => {
-            if (!bucketId) return
-            document.getElementById('csv-file-input')?.click()
-          }}
-        >
-          <Upload className="mx-auto text-gray-400 mb-2" size={32} />
-          <p className="text-sm text-gray-600">
-            Drop a CSV file here, or{' '}
-            <span className="text-blue-600 font-medium">browse</span>
-          </p>
-          <p className="text-xs text-gray-400 mt-1">
-            Columns: name, provider, recurring_interval, recurring_date, amount,
-            currency, category
-          </p>
-        </div>
+        <BucketSelect
+          id="csv-bucket"
+          label="Import into bucket"
+          value={bucketId}
+          onChange={setBucketId}
+          buckets={buckets.data ?? []}
+          loading={buckets.isLoading}
+          disabled={loading}
+        />
 
-        <input
-          id="csv-file-input"
-          type="file"
+        <FileDropZone
+          onFiles={(files) => {
+            const [file] = files
+            if (file) void handleFile(file)
+          }}
           accept=".csv,text/csv"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            if (file) handleFile(file)
-            // Reset so the same file can be re-selected
-            e.target.value = ''
-          }}
+          disabled={!bucketId || loading}
+          label={bucketId ? 'Drop a CSV file here, or browse' : 'Select a bucket first'}
+          hint="Columns: name, provider, recurring_interval, recurring_date, amount, currency, category"
+          ariaLabel="Choose a CSV file to import"
         />
 
         {loading && (
-          <p className="text-sm text-gray-500 text-center">Importing…</p>
+          <p role="status" className="text-sm text-gray-700 text-center">
+            Importing…
+          </p>
         )}
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-red-700">
+            {error}
+          </p>
+        )}
       </div>
 
-      {/* Results */}
       {result && (
-        <div className="bg-white rounded-2xl border border-gray-200 p-6 space-y-4">
-          <h3 className="text-sm font-semibold text-gray-800">Import result</h3>
-
-          <div className="flex items-center gap-1.5 text-sm text-green-700">
-            <CheckCircle size={16} className="text-green-500" />
-            <strong>{result.imported}</strong>&nbsp;subscription
-            {result.imported !== 1 ? 's' : ''} imported
-          </div>
-
-          {result.failed.length > 0 && (
-            <>
-              <div className="flex items-center gap-1.5 text-sm text-red-700">
-                <AlertCircle size={16} className="text-red-500" />
-                <strong>{result.failed.length}</strong> row
-                {result.failed.length !== 1 ? 's' : ''} failed
-              </div>
-              <div className="border border-red-100 rounded-lg divide-y divide-red-50 text-xs">
-                {result.failed.map(({ row, error: e }) => (
-                  <div key={row} className="px-3 py-2 flex gap-3">
-                    <span className="text-gray-400 shrink-0">Row {row + 1}</span>
-                    <span className="text-red-600">{e}</span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
+        <ImportResultCard
+          title="Import result"
+          successCount={result.imported}
+          successLabel={`subscription${result.imported === 1 ? '' : 's'} imported`}
+          failures={result.failed.map((f) => ({ label: `Row ${f.row + 1}`, message: f.error }))}
+        />
       )}
     </div>
   )
@@ -191,23 +135,19 @@ function CsvImportPanel() {
 // Export panel
 // ---------------------------------------------------------------------------
 
+type ExportKind = 'subscriptions' | 'insurances'
+
 function ExportPanel() {
-  const { data: buckets = [], isLoading } = useQuery({
-    queryKey: ['buckets'],
-    queryFn: bucketsApi.list,
-  })
-
+  const buckets = useBuckets()
   const [downloading, setDownloading] = useState<string | null>(null)
-  const [error, setError] = useState('')
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const busyRef = useRef(false)
 
-  const handleExport = async (
-    kind: 'subscriptions' | 'insurances',
-    bucketId: string,
-    bucketName: string,
-  ) => {
-    const key = `${bucketId}:${kind}`
-    setDownloading(key)
-    setError('')
+  const handleExport = async (kind: ExportKind, bucketId: string, bucketName: string) => {
+    if (busyRef.current) return
+    busyRef.current = true
+    setDownloading(`${bucketId}:${kind}`)
+    setErrors((prev) => ({ ...prev, [bucketId]: '' }))
     try {
       if (kind === 'subscriptions') {
         await subscriptionsApi.exportCsv(bucketId, bucketName)
@@ -215,59 +155,79 @@ function ExportPanel() {
         await insurancesApi.exportCsv(bucketId, bucketName)
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Export failed')
+      const message = e instanceof Error ? e.message : 'Export failed'
+      setErrors((prev) => ({ ...prev, [bucketId]: `Could not export ${kind} for ${bucketName}: ${message}` }))
     } finally {
+      busyRef.current = false
       setDownloading(null)
     }
   }
 
+  const list = buckets.data ?? []
+  const KINDS: ExportKind[] = ['subscriptions', 'insurances']
+
   return (
     <div className="max-w-xl space-y-6">
-      <p className="text-sm text-gray-500">
-        Download all subscriptions or insurances from a bucket as a CSV file.
-        The subscriptions format matches the CSV import so files can be
-        re-imported directly.
+      <p className="text-sm text-gray-600">
+        Download a bucket&apos;s subscriptions or insurances as a CSV file. The subscriptions
+        file uses the same columns as CSV import, so it can be imported into another bucket.
       </p>
 
       <div className="bg-white rounded-2xl border border-gray-200 divide-y divide-gray-100">
-        {isLoading ? (
-          <p className="text-sm text-gray-400 text-center py-8">Loading…</p>
-        ) : buckets.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-8">No buckets found.</p>
-        ) : (
-          buckets.map((bucket) => (
-            <div key={bucket.id} className="flex items-center justify-between px-5 py-4">
-              <span className="text-sm font-medium text-gray-800">{bucket.name}</span>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => handleExport('subscriptions', bucket.id, bucket.name)}
-                  disabled={downloading === `${bucket.id}:subscriptions`}
-                  className="flex items-center gap-2 text-sm px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 hover:border-gray-300 disabled:opacity-50 transition"
-                >
-                  <Download
-                    size={14}
-                    className={downloading === `${bucket.id}:subscriptions` ? 'animate-pulse' : ''}
-                  />
-                  {downloading === `${bucket.id}:subscriptions` ? 'Downloading…' : 'Subscriptions'}
-                </button>
-                <button
-                  onClick={() => handleExport('insurances', bucket.id, bucket.name)}
-                  disabled={downloading === `${bucket.id}:insurances`}
-                  className="flex items-center gap-2 text-sm px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 hover:border-gray-300 disabled:opacity-50 transition"
-                >
-                  <Download
-                    size={14}
-                    className={downloading === `${bucket.id}:insurances` ? 'animate-pulse' : ''}
-                  />
-                  {downloading === `${bucket.id}:insurances` ? 'Downloading…' : 'Insurances'}
-                </button>
+        {buckets.isLoading ? (
+          <div aria-busy="true" aria-label="Loading buckets" className="px-5 py-4 space-y-4">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex items-center justify-between animate-pulse">
+                <div className="h-4 w-32 rounded bg-gray-200" />
+                <div className="h-8 w-44 rounded bg-gray-100" />
               </div>
+            ))}
+          </div>
+        ) : buckets.isError ? (
+          <div className="p-5">
+            <QueryError what="buckets" onRetry={() => void buckets.refetch()} />
+          </div>
+        ) : list.length === 0 ? (
+          <div className="py-8 px-5 text-center space-y-2">
+            <p className="text-sm text-gray-700">No buckets yet.</p>
+            <Link to="/buckets" className="text-sm text-blue-700 underline">
+              Create a bucket
+            </Link>
+          </div>
+        ) : (
+          list.map((bucket) => (
+            <div key={bucket.id} className="px-5 py-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-sm font-medium text-gray-800">{bucket.name}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {KINDS.map((kind) => {
+                    const busy = downloading === `${bucket.id}:${kind}`
+                    return (
+                      <button
+                        key={kind}
+                        type="button"
+                        onClick={() => void handleExport(kind, bucket.id, bucket.name)}
+                        disabled={downloading !== null}
+                        aria-busy={busy || undefined}
+                        aria-label={`Download ${bucket.name} ${kind} as CSV`}
+                        className="flex items-center gap-2 text-sm px-3 py-2 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 hover:border-gray-300 disabled:opacity-50 transition"
+                      >
+                        <Download size={14} aria-hidden="true" />
+                        {busy ? 'Downloading…' : kind === 'subscriptions' ? 'Subscriptions' : 'Insurances'}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+              {errors[bucket.id] ? (
+                <p role="alert" className="text-sm text-red-700">
+                  {errors[bucket.id]}
+                </p>
+              ) : null}
             </div>
           ))
         )}
       </div>
-
-      {error && <p className="text-sm text-red-500">{error}</p>}
     </div>
   )
 }
@@ -277,34 +237,76 @@ function ExportPanel() {
 // ---------------------------------------------------------------------------
 
 export default function ImportHub() {
-  const [activeTab, setActiveTab] = useState<TabId>('ai-document')
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('tab')
+  const activeTab: TabId = isTabId(requested) ? requested : DEFAULT_TAB
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+
+  const selectTab = (id: TabId) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (id === DEFAULT_TAB) next.delete('tab')
+      else next.set('tab', id)
+      return next
+    })
+  }
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number | null = null
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length
+    else if (event.key === 'Home') nextIndex = 0
+    else if (event.key === 'End') nextIndex = TABS.length - 1
+    if (nextIndex === null) return
+    event.preventDefault()
+    selectTab(TABS[nextIndex].id)
+    tabRefs.current[nextIndex]?.focus()
+  }
 
   return (
     <div className="space-y-6">
-      {/* Tab bar */}
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 w-fit">
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            onClick={() => setActiveTab(id)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition ${
-              activeTab === id
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            <Icon size={15} />
-            {label}
-          </button>
-        ))}
+      {/* Tab bar: wraps onto extra rows on narrow screens instead of overflowing */}
+      <div
+        role="tablist"
+        aria-label="Import and export sources"
+        className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 w-full sm:w-fit"
+      >
+        {TABS.map(({ id, label, icon: Icon }, index) => {
+          const active = activeTab === id
+          return (
+            <button
+              key={id}
+              ref={(el) => {
+                tabRefs.current[index] = el
+              }}
+              type="button"
+              role="tab"
+              id={`import-tab-${id}`}
+              aria-selected={active}
+              aria-controls={`import-panel-${id}`}
+              tabIndex={active ? 0 : -1}
+              onClick={() => selectTab(id)}
+              onKeyDown={(e) => handleTabKeyDown(e, index)}
+              className={`flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-medium transition ${
+                active
+                  ? 'bg-white text-gray-900 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              <Icon size={15} aria-hidden="true" />
+              {label}
+            </button>
+          )
+        })}
       </div>
 
-      {/* Panel */}
-      {activeTab === 'csv'             && <CsvImportPanel />}
-      {activeTab === 'wallos'          && <WallosImport />}
-      {activeTab === 'find-insurances' && <FindInsurancesPanel />}
-      {activeTab === 'ai-document'     && <AiDocumentImportPanel />}
-      {activeTab === 'export'          && <ExportPanel />}
+      <div role="tabpanel" id={`import-panel-${activeTab}`} aria-labelledby={`import-tab-${activeTab}`}>
+        {activeTab === 'csv' && <CsvImportPanel />}
+        {activeTab === 'wallos' && <WallosImport />}
+        {activeTab === 'find-insurances' && <FindInsurancesPanel />}
+        {activeTab === 'ai-document' && <AiDocumentImportPanel />}
+        {activeTab === 'export' && <ExportPanel />}
+      </div>
     </div>
   )
 }

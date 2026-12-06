@@ -18,12 +18,13 @@ export const aiImportApi = {
       data,
     ),
 
-  extractFromDocument: (bucketId: string, file: File) => {
+  extractFromDocument: (bucketId: string, file: File, signal?: AbortSignal) => {
     const form = new FormData()
     form.append('file', file)
     return postFormData<{ records: ExtractedRecord[] }>(
       `/buckets/${bucketId}/ai-import/extract`,
       form,
+      signal,
     ).then((r) => r.records)
   },
 }

@@ -24,8 +24,9 @@ const ImportHub = lazy(() => import('./pages/Import/ImportHub'))
 
 function PageFallback() {
   return (
-    <div className="flex items-center justify-center py-24">
-      <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+    <div role="status" className="flex items-center justify-center py-24">
+      <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+      <span className="sr-only">Loading…</span>
     </div>
   )
 }
@@ -45,10 +46,10 @@ function RequireAuth() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-sm text-gray-400">Loading…</p>
+      <div className="flex h-dvh items-center justify-center bg-gray-50">
+        <div role="status" className="text-center">
+          <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" aria-hidden="true" />
+          <p className="text-sm text-gray-500">Loading…</p>
         </div>
       </div>
     )

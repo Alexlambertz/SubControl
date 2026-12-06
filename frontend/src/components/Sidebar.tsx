@@ -6,7 +6,8 @@
  * Admin-only links (Users, Settings) are hidden for non-admin users.
  */
 
-import { NavLink } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, NavLink } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   LayoutDashboard,
@@ -27,6 +28,8 @@ interface Props {
   onClose: () => void
 }
 
+const BUCKET_LIMIT = 8
+
 const allLinks = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, adminOnly: false },
   { to: '/buckets', label: 'Buckets', icon: FolderOpen, adminOnly: false },
@@ -40,36 +43,52 @@ export default function Sidebar({ isOpen, onClose }: Props) {
   const { user } = useAuth()
   const isAdmin = user?.is_admin ?? false
   const links = allLinks.filter((l) => !l.adminOnly || isAdmin)
+  const closeRef = useRef<HTMLButtonElement>(null)
+
+  // Move focus into the drawer when it opens on mobile (no-op on lg+ where the button is hidden).
+  useEffect(() => {
+    if (isOpen) closeRef.current?.focus()
+  }, [isOpen])
 
   // Shown inline under the "Buckets" link for one-click access to a bucket.
   const { data: buckets = [] } = useQuery({
     queryKey: ['buckets'],
     queryFn: bucketsApi.list,
   })
+  const visibleBuckets = buckets.slice(0, BUCKET_LIMIT)
 
   return (
     <nav
+      id="app-sidebar"
+      aria-label="Main"
       className={clsx(
         // Base styles
         'fixed inset-y-0 left-0 z-30 w-56 bg-white border-r border-gray-200 flex flex-col shrink-0',
-        // Slide animation on mobile
-        'transform transition-transform duration-200 ease-in-out',
-        // Mobile: show/hide based on isOpen
-        isOpen ? 'translate-x-0' : '-translate-x-full',
+        // Slide animation on mobile; hidden drawer leaves the accessibility tree and tab order
+        'transform transition-[transform,visibility] duration-200 ease-in-out',
+        isOpen ? 'translate-x-0 visible' : '-translate-x-full invisible',
         // Desktop (lg+): always visible, static in flow
-        'lg:relative lg:translate-x-0 lg:z-auto',
+        'lg:relative lg:translate-x-0 lg:visible lg:z-auto',
       )}
     >
       {/* Logo row */}
       <div className="h-16 flex items-center justify-between px-5 border-b border-gray-200 shrink-0">
-        <span className="text-lg font-bold text-blue-600">SubControl</span>
+        <Link
+          to="/"
+          onClick={onClose}
+          className="text-lg font-bold text-blue-600 rounded-md hover:text-blue-700"
+        >
+          SubControl
+        </Link>
         {/* Close button — only visible on mobile */}
         <button
+          ref={closeRef}
+          type="button"
           onClick={onClose}
-          className="lg:hidden p-1 text-gray-400 hover:text-gray-600 rounded transition"
+          className="lg:hidden p-2.5 -mr-2 text-gray-500 hover:text-gray-700 rounded-lg hover:bg-gray-100 transition"
           aria-label="Close menu"
         >
-          <X size={20} />
+          <X size={20} aria-hidden="true" />
         </button>
       </div>
 
@@ -90,14 +109,14 @@ export default function Sidebar({ isOpen, onClose }: Props) {
                 )
               }
             >
-              <Icon size={18} />
+              <Icon size={18} aria-hidden="true" />
               {label}
             </NavLink>
 
             {/* Quick-access bucket list, shown right under "Buckets" */}
             {to === '/buckets' && buckets.length > 0 && (
               <ul className="mt-1 ml-4 pl-3 space-y-0.5 border-l border-gray-100">
-                {buckets.map((b) => (
+                {visibleBuckets.map((b) => (
                   <li key={b.id}>
                     <NavLink
                       to={`/buckets/${b.id}/subscriptions`}
@@ -115,6 +134,18 @@ export default function Sidebar({ isOpen, onClose }: Props) {
                     </NavLink>
                   </li>
                 ))}
+                {buckets.length > BUCKET_LIMIT && (
+                  <li>
+                    <NavLink
+                      to="/buckets"
+                      end
+                      onClick={onClose}
+                      className="block px-2 py-1.5 rounded-md text-xs text-blue-700 hover:bg-gray-100"
+                    >
+                      All buckets ({buckets.length})
+                    </NavLink>
+                  </li>
+                )}
               </ul>
             )}
           </li>
@@ -123,7 +154,7 @@ export default function Sidebar({ isOpen, onClose }: Props) {
 
       {/* Version */}
       <div className="px-5 py-3 border-t border-gray-100 shrink-0">
-        <p className="text-xs text-gray-400">v{version}</p>
+        <p className="text-xs text-gray-500">v{version}</p>
       </div>
     </nav>
   )

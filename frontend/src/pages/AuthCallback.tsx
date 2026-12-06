@@ -19,7 +19,7 @@
  * 5. Full-page redirect to the original URL the user was trying to reach.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { WebStorageStateStore } from 'oidc-client-ts'
 import { setAccessToken } from '../api/client'
 import { scheduleTokenRefresh } from '../auth/tokenRefresh'
@@ -35,10 +35,32 @@ interface OidcState {
   data?: unknown   // return-to path we passed as `state` to signinRedirect()
 }
 
+const SIGN_IN_FAILED = 'Your sign-in couldn’t be completed. Please try again.'
+const SIGN_IN_TIMEOUT_MS = 15_000
+
+/**
+ * Only same-origin paths are allowed: a single leading "/" (a "//" or "/\"
+ * prefix would be read by browsers as a protocol-relative URL to another host).
+ */
+function safeReturnTo(value: unknown): string {
+  return typeof value === 'string' && /^\/(?![/\\])/.test(value) ? value : '/'
+}
+
 export default function AuthCallback() {
   const [error, setError] = useState<string | null>(null)
+  // StrictMode runs effects twice in development; the second run would
+  // re-post the already-used authorization code and fail.
+  const startedRef = useRef(false)
 
   useEffect(() => {
+    if (startedRef.current) return
+    startedRef.current = true
+
+    const timer = window.setTimeout(() => {
+      console.error('[AuthCallback] timed out waiting for the token exchange')
+      setError((prev) => prev ?? SIGN_IN_FAILED)
+    }, SIGN_IN_TIMEOUT_MS)
+
     async function handle() {
       try {
         const params = new URLSearchParams(window.location.search)
@@ -59,14 +81,13 @@ export default function AuthCallback() {
         const stateStore = new WebStorageStateStore({ store: window.sessionStorage })
         const storedRaw = await stateStore.get(stateKey)
         if (!storedRaw) {
-          throw new Error('OIDC session state not found — please try signing in again')
+          throw new Error('OIDC session state not found (sign-in expired)')
         }
         const stored = JSON.parse(storedRaw) as OidcState
         const { code_verifier } = stored
         // oidc-client-ts stores the user-provided signinRedirect({ state })
         // value under the key "data", not "state".
-        const returnTo =
-          typeof stored.data === 'string' && stored.data ? stored.data : '/'
+        const returnTo = safeReturnTo(stored.data)
 
         // Exchange the code via the backend — client_secret is added server-side
         const exchangeResp = await fetch('/api/auth/exchange', {
@@ -109,36 +130,44 @@ export default function AuthCallback() {
         window.location.replace(returnTo)
       } catch (err) {
         console.error('[AuthCallback] error:', err)
-        setError(err instanceof Error ? err.message : 'Authentication failed')
+        window.clearTimeout(timer)
+        setError(SIGN_IN_FAILED)
       }
     }
 
-    handle()
+    void handle()
   }, [])
 
   if (error) {
     return (
-      <div className="flex h-screen items-center justify-center bg-gray-50">
-        <div className="bg-white rounded-2xl border border-red-200 p-8 max-w-sm text-center shadow">
-          <p className="text-red-600 font-medium mb-2">Sign-in failed</p>
-          <p className="text-sm text-gray-500 mb-4">{error}</p>
+      <main className="flex min-h-dvh items-center justify-center bg-gray-50 p-4">
+        <div
+          role="alert"
+          className="bg-white rounded-2xl border border-red-200 p-8 max-w-sm w-full text-center shadow"
+        >
+          <h1 className="text-red-700 font-semibold text-lg mb-2">Sign-in failed</h1>
+          <p className="text-sm text-gray-600 mb-4">{error}</p>
           <button
+            type="button"
             onClick={() => window.location.replace('/')}
-            className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
+            className="px-4 py-2.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
           >
             Try again
           </button>
         </div>
-      </div>
+      </main>
     )
   }
 
   return (
-    <div className="flex h-screen items-center justify-center bg-gray-50">
-      <div className="text-center">
-        <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+    <main className="flex min-h-dvh items-center justify-center bg-gray-50">
+      <div role="status" className="text-center">
+        <div
+          aria-hidden="true"
+          className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"
+        />
         <p className="text-sm text-gray-500">Signing in…</p>
       </div>
-    </div>
+    </main>
   )
 }

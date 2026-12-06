@@ -6,6 +6,9 @@ export interface Bucket {
   id: string
   name: string
   created_at: string
+  /** Only present on the list endpoint. */
+  subscription_count?: number | null
+  insurance_count?: number | null
 }
 
 export interface User {
@@ -91,6 +94,8 @@ export interface Owner {
 }
 
 export interface SubscriptionSummaryItem {
+  /** Subscription or insurance id (depends on `kind`). */
+  id?: string | null
   name: string
   monthly_amount: number
   currency: string
@@ -129,6 +134,8 @@ export interface YearlySummary {
 export interface AppSetting {
   key: string
   value: string
+  /** True for secrets: the server only returns a mask, never the stored value. */
+  secret?: boolean
 }
 
 export interface ChatMessage {

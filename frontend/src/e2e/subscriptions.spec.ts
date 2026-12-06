@@ -39,6 +39,7 @@ test.describe('Subscription management', () => {
 
     // Fill in the required fields
     await page.getByPlaceholder(/netflix premium/i).fill('My Test Sub')
+    await page.getByPlaceholder('e.g. Netflix', { exact: true }).fill('Test Provider')
     await page.getByPlaceholder(/amount|9\.99/i).fill('14.99')
     // Submit the form
     await page.getByRole('button', { name: /^add$/i }).click()

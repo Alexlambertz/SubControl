@@ -5,13 +5,10 @@
  *         CSV with all-bad rows → error message stays visible.
  *
  * NOTES:
- * - CsvImport has no explicit "Upload" button: selecting the file via the
- *   hidden <input type="file"> immediately starts the upload.
- * - When imported > 0, onImported() is called which unmounts the panel
- *   before setResult renders, so we verify success by checking that the
- *   subscription names appear in the list after the panel closes.
- * - When imported === 0 (all rows fail), the panel stays open and shows
- *   the per-row error summary.
+ * - Selecting a file stages it with a preview; the user then clicks
+ *   "Import N rows".
+ * - The panel always stays open and shows the result, including every
+ *   failed row; the list behind it refreshes.
  */
 
 import { test, expect } from '@playwright/test'
@@ -53,11 +50,13 @@ test.describe('CSV Import', () => {
 
     try {
       // Open the CSV import panel
-      await page.getByRole('button', { name: /import csv/i }).click()
+      await page.getByRole('button', { name: /import csv/i }).first().click()
       // Selecting the file starts the upload immediately (no separate Upload button)
       await page.setInputFiles('input[type="file"]', tmpFile)
 
-      // Panel closes via onImported(); wait for subscription names in the list
+      // The file is staged with a preview; importing is an explicit step
+      await page.getByRole('button', { name: /^import 2 rows$/i }).click()
+      // The panel stays open with the result; the list refreshes behind it
       await expect(page.getByText('Adobe CC')).toBeVisible({ timeout: 10000 })
       await expect(page.getByText('GitHub Pro')).toBeVisible()
     } finally {
@@ -77,11 +76,12 @@ test.describe('CSV Import', () => {
     fs.writeFileSync(tmpFile, csvContent)
 
     try {
-      await page.getByRole('button', { name: /import csv/i }).click()
+      await page.getByRole('button', { name: /import csv/i }).first().click()
       await page.setInputFiles('input[type="file"]', tmpFile)
+      await page.getByRole('button', { name: /^import 2 rows$/i }).click()
 
-      // Panel stays open — the "N rows failed" message should be visible
-      await expect(page.getByText(/failed/i)).toBeVisible({ timeout: 10000 })
+      // Panel stays open and lists every row that was not imported
+      await expect(page.getByText(/2 rows not imported/i)).toBeVisible({ timeout: 10000 })
     } finally {
       fs.unlinkSync(tmpFile)
     }

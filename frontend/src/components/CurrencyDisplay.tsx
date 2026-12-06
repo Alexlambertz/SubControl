@@ -22,5 +22,5 @@ export default function CurrencyDisplay({
     maximumFractionDigits: 2,
   }).format(amount)
 
-  return <span className={className}>{formatted}</span>
+  return <span className={className ? `tabular-nums ${className}` : 'tabular-nums'}>{formatted}</span>
 }

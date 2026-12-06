@@ -5,7 +5,7 @@
  * navigation. Clicking outside closes the popover.
  */
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useId } from 'react'
 import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react'
 
 interface Props {
@@ -21,14 +21,18 @@ const MONTHS = [
 export default function MonthPicker({ value, onChange }: Props) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const popoverId = useId()
 
   const [year, month] = value.split('-').map(Number)
   const [pickerYear, setPickerYear] = useState(year)
+  const [syncedYear, setSyncedYear] = useState(year)
 
   // Sync picker year when value changes externally
-  useEffect(() => {
+  if (year !== syncedYear) {
+    setSyncedYear(year)
     setPickerYear(year)
-  }, [year])
+  }
 
   // Close on outside click
   useEffect(() => {
@@ -45,41 +49,61 @@ export default function MonthPicker({ value, onChange }: Props) {
   const select = (m: number) => {
     onChange(`${pickerYear}-${String(m).padStart(2, '0')}`)
     setOpen(false)
+    triggerRef.current?.focus()
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && open) {
+      e.stopPropagation()
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
   }
 
   const label = `${MONTHS[month - 1]} ${year}`
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative" onKeyDown={handleKeyDown}>
       {/* Trigger button */}
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? popoverId : undefined}
         className="flex items-center gap-2 border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white hover:bg-gray-50 transition"
       >
-        <Calendar size={15} className="text-gray-400" />
+        <Calendar size={15} className="text-gray-500" aria-hidden="true" />
         {label}
       </button>
 
       {/* Popover */}
       {open && (
-        <div className="absolute z-20 mt-1 left-0 bg-white border border-gray-200 rounded-xl shadow-lg p-3 w-52">
+        <div
+          id={popoverId}
+          role="dialog"
+          aria-label="Choose month"
+          className="absolute z-20 mt-1 left-0 bg-white border border-gray-200 rounded-xl shadow-lg p-3 w-52"
+        >
           {/* Year navigation */}
           <div className="flex items-center justify-between mb-2">
             <button
               type="button"
               onClick={() => setPickerYear((y) => y - 1)}
-              className="p-1 hover:bg-gray-100 rounded transition"
+              aria-label={`Previous year (${pickerYear - 1})`}
+              className="p-2 hover:bg-gray-100 rounded transition"
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft size={16} aria-hidden="true" />
             </button>
             <span className="text-sm font-semibold text-gray-700">{pickerYear}</span>
             <button
               type="button"
               onClick={() => setPickerYear((y) => y + 1)}
-              className="p-1 hover:bg-gray-100 rounded transition"
+              aria-label={`Next year (${pickerYear + 1})`}
+              className="p-2 hover:bg-gray-100 rounded transition"
             >
-              <ChevronRight size={16} />
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
 
@@ -93,7 +117,8 @@ export default function MonthPicker({ value, onChange }: Props) {
                   key={name}
                   type="button"
                   onClick={() => select(m)}
-                  className={`text-xs py-1.5 rounded-lg transition ${
+                  aria-pressed={isSelected}
+                  className={`text-xs py-2 rounded-lg transition ${
                     isSelected
                       ? 'bg-blue-600 text-white font-medium'
                       : 'hover:bg-gray-100 text-gray-700'

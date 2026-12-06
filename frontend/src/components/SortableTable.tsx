@@ -68,28 +68,47 @@ export default function SortableTable<T>({
       <table className="min-w-full divide-y divide-gray-200 text-sm">
         <thead className="bg-gray-50">
           <tr>
-            {columns.map((col) => (
-              <th
-                key={String(col.key)}
-                className="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wide text-xs select-none"
-                onClick={() => col.sortable !== false && handleSort(String(col.key))}
-                style={{ cursor: col.sortable === false ? 'default' : 'pointer' }}
-              >
-                <span className="inline-flex items-center gap-1">
-                  {col.label}
-                  {col.sortable !== false &&
-                    (sortKey === String(col.key) ? (
-                      sortDir === 'asc' ? (
-                        <ChevronUp size={14} />
+            {columns.map((col) => {
+              const key = String(col.key)
+              const sortable = col.sortable !== false
+              const active = sortKey === key && sortDir !== null
+              const ariaSort = !sortable
+                ? undefined
+                : active
+                  ? sortDir === 'asc'
+                    ? 'ascending'
+                    : 'descending'
+                  : 'none'
+              return (
+                <th
+                  key={key}
+                  scope="col"
+                  aria-sort={ariaSort}
+                  className="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wide text-xs select-none"
+                >
+                  {sortable ? (
+                    <button
+                      type="button"
+                      onClick={() => handleSort(key)}
+                      className="inline-flex items-center gap-1 rounded uppercase tracking-wide hover:text-gray-700 cursor-pointer"
+                    >
+                      {col.label}
+                      {active ? (
+                        sortDir === 'asc' ? (
+                          <ChevronUp size={14} aria-hidden="true" />
+                        ) : (
+                          <ChevronDown size={14} aria-hidden="true" />
+                        )
                       ) : (
-                        <ChevronDown size={14} />
-                      )
-                    ) : (
-                      <ChevronsUpDown size={14} className="text-gray-300" />
-                    ))}
-                </span>
-              </th>
-            ))}
+                        <ChevronsUpDown size={14} className="text-gray-400" aria-hidden="true" />
+                      )}
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1">{col.label}</span>
+                  )}
+                </th>
+              )
+            })}
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-100">
@@ -97,7 +116,7 @@ export default function SortableTable<T>({
             <tr>
               <td
                 colSpan={columns.length}
-                className="px-4 py-8 text-center text-gray-400"
+                className="px-4 py-8 text-center text-gray-500"
               >
                 {emptyMessage}
               </td>

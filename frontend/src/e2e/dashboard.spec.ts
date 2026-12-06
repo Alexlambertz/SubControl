@@ -36,9 +36,9 @@ test.describe('Dashboard', () => {
     await request.delete(`${API}/buckets/${bucketId}`).catch(() => {})
   })
 
-  test('shows Total monthly spend section', async ({ page }) => {
+  test('shows the real spend summary by default', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByText(/total monthly spend/i)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText(/real spend in/i)).toBeVisible({ timeout: 10000 })
   })
 
   test('can switch to Real monthly mode', async ({ page }) => {

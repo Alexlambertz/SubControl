@@ -45,6 +45,16 @@ describe('SortableTable', () => {
     expect(cells[2].textContent).toBe('Apple')
   })
 
+  it('exposes sortable headers as buttons with aria-sort', () => {
+    render(<SortableTable<Row> columns={columns} data={data} rowKey={(r) => r.id} />)
+    const header = screen.getByRole('columnheader', { name: 'Name' })
+    expect(header).toHaveAttribute('aria-sort', 'none')
+    fireEvent.click(screen.getByRole('button', { name: 'Name' }))
+    expect(header).toHaveAttribute('aria-sort', 'ascending')
+    fireEvent.click(screen.getByRole('button', { name: 'Name' }))
+    expect(header).toHaveAttribute('aria-sort', 'descending')
+  })
+
   it('shows empty message when data is empty', () => {
     render(
       <SortableTable<Row>

@@ -1,9 +1,13 @@
 /**
- * A simple confirmation dialog modal.
+ * Accessible confirmation dialog (alertdialog) built on <Modal>.
+ *
+ * `pending` disables both buttons (no double submit); `error` keeps the dialog
+ * open and tells the user why the action failed.
  */
 
-
+import { useRef } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import Modal from './Modal'
 
 interface Props {
   title: string
@@ -12,6 +16,8 @@ interface Props {
   onCancel: () => void
   confirmLabel?: string
   danger?: boolean
+  pending?: boolean
+  error?: string | null
 }
 
 export default function ConfirmDialog({
@@ -21,41 +27,57 @@ export default function ConfirmDialog({
   onCancel,
   confirmLabel = 'Confirm',
   danger = true,
+  pending = false,
+  error = null,
 }: Props) {
+  const cancelRef = useRef<HTMLButtonElement>(null)
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/40"
-        onClick={onCancel}
-        aria-hidden="true"
-      />
-      {/* Dialog */}
-      <div className="relative bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm mx-4">
+    <Modal
+      title={title}
+      onClose={onCancel}
+      role="alertdialog"
+      description={message}
+      widthClass="max-w-sm"
+      busy={pending}
+      hideClose
+      hideTitle
+      initialFocusRef={cancelRef}
+    >
+      <div className="p-6">
         <div className="flex items-center gap-3 mb-4">
-          {danger && <AlertTriangle className="text-red-500 shrink-0" size={24} />}
-          <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
+          {danger && <AlertTriangle className="text-red-600 shrink-0" size={24} aria-hidden="true" />}
+          <p className="text-lg font-semibold text-gray-900">{title}</p>
         </div>
         <p className="text-sm text-gray-600 mb-6">{message}</p>
+        {error ? (
+          <p role="alert" className="text-sm text-red-700 mb-4">
+            {error}
+          </p>
+        ) : null}
         <div className="flex gap-3 justify-end">
           <button
+            ref={cancelRef}
+            type="button"
             onClick={onCancel}
-            className="px-4 py-2 text-sm rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 transition"
+            disabled={pending}
+            className="px-4 py-2.5 text-sm rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 transition disabled:opacity-50"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={onConfirm}
-            className={`px-4 py-2 text-sm rounded-lg font-medium transition ${
+            disabled={pending}
+            className={`px-4 py-2.5 text-sm rounded-lg font-medium transition disabled:opacity-60 ${
               danger
                 ? 'bg-red-600 text-white hover:bg-red-700'
                 : 'bg-blue-600 text-white hover:bg-blue-700'
             }`}
           >
-            {confirmLabel}
+            {pending ? 'Working…' : confirmLabel}
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }
