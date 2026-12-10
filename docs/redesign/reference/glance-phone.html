@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#FBF1E6;--surface:#fff;--hair:#EFE0CF;--ink:#2B2320;--soft:#5E5048;--muted:#6F5F54;--action:#CF3D19;--atext:#B93616;--asoft:#FFE3D8;--track:#F0E2D2;--ontop:#B0764A;
+--sh:0 1px 2px rgb(70 40 15/.06),0 10px 28px -14px rgb(70 40 15/.18);--shf:0 2px 4px rgb(70 40 15/.10),0 16px 32px -12px rgb(70 40 15/.30)}
+*{box-sizing:border-box;margin:0}
+body{width:390px;height:844px;overflow:hidden;position:relative;background:var(--ground);color:var(--ink);font:500 15px/1.4 Nunito,ui-rounded,system-ui,sans-serif}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.num{font-variant-numeric:tabular-nums}
+.top{display:flex;align-items:center;justify-content:space-between;padding:20px 16px 6px}
+.mon{display:flex;align-items:center;gap:2px}.mon h1{font:800 20px Nunito;margin:0 2px;white-space:nowrap}
+.ib{width:44px;height:44px;border-radius:99px;display:grid;place-items:center;color:var(--soft)}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border-radius:99px;padding:0 12px 0 14px;height:44px;font-weight:700;box-shadow:var(--sh)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.card{background:var(--surface);border-radius:24px;margin:10px 16px;box-shadow:var(--sh)}
+.sum{padding:22px 20px 20px}
+.sum h2{font:800 24px/1.25 Nunito;text-wrap:balance}.sum h2 b{font-size:38px;letter-spacing:-.01em;font-weight:800;white-space:nowrap}
+.sum p{color:var(--soft);margin-top:4px}
+.trackwrap{position:relative;margin:34px 0 10px}.track{height:14px;border-radius:99px;background:var(--track);overflow:hidden;display:flex}
+.track i{display:block;height:100%}.track .m{background:var(--ink);width:70%}.track .o{background:var(--ontop);width:30%}
+.tick{position:absolute;left:70%;top:-8px;bottom:-8px;width:3px;margin-left:-1.5px;background:var(--ink);border-radius:2px;box-shadow:0 0 0 2px var(--surface)}.tl{position:absolute;left:70%;top:-30px;transform:translateX(-50%);font:700 12px Nunito;color:var(--soft);white-space:nowrap}
+.lg{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}.lg b{color:var(--ink);font-weight:700}
+.cu{padding:6px 8px 8px}.cu .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 12px 4px}.cu h3{font:800 18px Nunito}.cu a{color:var(--atext);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:10px 4px}
+.r{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:12px;padding:10px 12px;min-height:60px}.r+.r{border-top:1px solid var(--hair)}
+.d{text-align:center;font:800 22px/1 Nunito}.d small{display:block;font:700 11px Nunito;color:var(--muted);letter-spacing:.04em;margin-top:3px}
+.n b{display:block;font-weight:700}.n span{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.a{font:800 17px Nunito;text-align:right}
+.fab{position:absolute;right:16px;bottom:92px;display:flex;align-items:center;gap:8px;height:52px;padding:0 20px 0 16px;border-radius:99px;background:var(--action);color:#fff;font:800 16px Nunito;box-shadow:var(--shf)}
+.nav{position:absolute;left:0;right:0;bottom:0;height:78px;background:var(--surface);border-radius:24px 24px 0 0;display:flex;padding:8px 8px 0;box-shadow:0 -8px 24px -16px rgb(70 40 15/.25)}
+.nav div{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font:700 12px Nunito;color:var(--muted)}
+.nav div span{width:56px;height:30px;border-radius:99px;display:grid;place-items:center}.nav .on{color:var(--atext)}.nav .on span{background:var(--asoft)}
+</style></head><body>
+<div class="top"><div class="mon"><div class="ib"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></div><h1>Dec 2026</h1><div class="ib"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></div></div>
+<div class="chip" style="--c:#0F8B8D"><i class="dot"></i>Household<svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="m6 9 6 6 6-6"/></svg></div></div>
+<section class="card sum"><h2>You'll pay <b class="num">412,30 €</b> in December</h2><p>That's 125,30 € more than usual.</p>
+<div class="trackwrap" role="img" aria-label="412,30 euros due; usual is 287 euros"><span class="tl">usual</span><div class="track"><i class="m"></i><i class="o"></i></div><span class="tick"></span></div>
+<div class="lg"><span>Usual <b class="num">287,00 €</b></span><span>Yearly and one-off <b class="num">125,30 €</b></span></div></section>
+<section class="card cu"><div class="hd"><h3>Coming up</h3><a href="#">See all 8</a></div>
+<div class="r"><div class="d num">03<small>THU</small></div><div class="n"><b>Netflix</b><span><i class="dot" style="--c:#4B5BD6"></i>Lea · Streaming</span></div><div class="a num">12,99 €</div></div>
+<div class="r"><div class="d num">05<small>SAT</small></div><div class="n"><b>Telekom Internet</b><span><i class="dot" style="--c:#0F8B8D"></i>Alex · Telecom</span></div><div class="a num">44,95 €</div></div>
+<div class="r"><div class="d num">12<small>SAT</small></div><div class="n"><b>Allianz Haftpflicht</b><span><i class="dot" style="--c:#A23B8C"></i>Both · Insurance, yearly</span></div><div class="a num">84,00 €</div></div>
+<div class="r"><div class="d num">15<small>TUE</small></div><div class="n"><b>Hetzner Storage</b><span><i class="dot" style="--c:#0F8B8D"></i>Alex · Hosting</span></div><div class="a num">9,40 €</div></div>
+</section>
+<div class="fab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add contract</div>
+<nav class="nav"><div class="on"><span><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg></span>Home</div><div><span><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></span>Contracts</div><div><span><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 15v4h16v-4"/></svg></span>Import</div><div><span><svg viewBox="0 0 24 24"><path d="M20 12a7.5 7.5 0 0 1-11 6.6L4 20l1.4-4.6A7.5 7.5 0 1 1 20 12Z"/></svg></span>Chat</div></nav>
+</body></html>

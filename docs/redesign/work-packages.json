@@ -1,0 +1,184 @@
+{
+ "direction": "warm-consumer-app",
+ "seed": "seed:0e47eb7ee4e330a7",
+ "packages": [
+  {
+   "id": "WP0",
+   "name": "Foundation: tokens, primitives, seams",
+   "wave": 0,
+   "depends": [],
+   "model": "stronger",
+   "specs": [
+    "02-design-system"
+   ],
+   "routes": [
+    "/"
+   ]
+  },
+  {
+   "id": "WP1",
+   "name": "Shell and navigation",
+   "wave": 1,
+   "depends": [
+    "WP0"
+   ],
+   "model": "stronger",
+   "specs": [
+    "S0"
+   ],
+   "routes": [
+    "/"
+   ]
+  },
+  {
+   "id": "WP2",
+   "name": "Home (the glance)",
+   "wave": 2,
+   "depends": [
+    "WP1"
+   ],
+   "model": "stronger",
+   "specs": [
+    "S1"
+   ],
+   "routes": [
+    "/"
+   ]
+  },
+  {
+   "id": "WP3",
+   "name": "Contracts",
+   "wave": 2,
+   "depends": [
+    "WP1"
+   ],
+   "model": "haiku",
+   "specs": [
+    "S2"
+   ],
+   "routes": [
+    "/contracts?bucket=:bucket"
+   ]
+  },
+  {
+   "id": "WP4",
+   "name": "Contract sheet and add flow",
+   "wave": 2,
+   "depends": [
+    "WP0"
+   ],
+   "model": "haiku",
+   "specs": [
+    "S3"
+   ],
+   "routes": [
+    "/contracts?bucket=:bucket"
+   ]
+  },
+  {
+   "id": "WP5",
+   "name": "Import",
+   "wave": 2,
+   "depends": [
+    "WP0",
+    "WP1"
+   ],
+   "model": "haiku",
+   "specs": [
+    "S4"
+   ],
+   "routes": [
+    "/import"
+   ]
+  },
+  {
+   "id": "WP6",
+   "name": "Chat",
+   "wave": 2,
+   "depends": [
+    "WP0",
+    "WP1"
+   ],
+   "model": "haiku",
+   "specs": [
+    "S5"
+   ],
+   "routes": [
+    "/chat"
+   ]
+  },
+  {
+   "id": "WP7",
+   "name": "Settings and admin",
+   "wave": 2,
+   "depends": [
+    "WP0",
+    "WP1"
+   ],
+   "model": "haiku",
+   "specs": [
+    "S6"
+   ],
+   "routes": [
+    "/settings/ai",
+    "/settings/buckets",
+    "/settings/users"
+   ]
+  },
+  {
+   "id": "WP8",
+   "name": "Search sheet, callback, not found",
+   "wave": 2,
+   "depends": [
+    "WP0",
+    "WP1"
+   ],
+   "model": "haiku",
+   "specs": [
+    "S7",
+    "S8"
+   ],
+   "routes": [
+    "/search?q=net"
+   ]
+  },
+  {
+   "id": "WP9",
+   "name": "Integration and polish",
+   "wave": 3,
+   "depends": [
+    "WP2",
+    "WP3",
+    "WP4",
+    "WP5",
+    "WP6",
+    "WP7",
+    "WP8"
+   ],
+   "model": "stronger",
+   "specs": [
+    "all"
+   ],
+   "routes": [
+    "/",
+    "/contracts",
+    "/import",
+    "/chat",
+    "/settings/ai"
+   ]
+  },
+  {
+   "id": "WP10",
+   "name": "QA, finish review, DESIGN.md, release",
+   "wave": 4,
+   "depends": [
+    "WP9"
+   ],
+   "model": "main",
+   "specs": [
+    "all"
+   ],
+   "routes": []
+  }
+ ]
+}

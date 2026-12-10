@@ -7,7 +7,26 @@ SubControl uses [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased]
+## [2.8.0] — 2026-12-10
+
+### Changed: complete redesign (see `docs/redesign/` and `DESIGN.md`)
+- New visual system: warm ground, one action colour used only on pressable things, bucket identity colours, Nunito (self-hosted), light and **dark** theme (System / Light / Dark).
+- Flatter navigation: Home, Contracts, Import, Chat in a bottom bar (phone) or side rail (desktop); a global bucket switcher; Settings, Users and bucket management behind the account menu. Old URLs redirect.
+- **Home** tells the month as a sentence ("You'll pay … in December") with a "usual" marker, then what is coming up, where it goes and the year.
+- **Contracts** merges subscriptions and insurances into one list with filters, bulk actions and a Review tab (possible duplicates, ending soon, most expensive).
+- One add/edit form for both kinds; adding starts from typing, a document or a CSV; a confirmation with **Undo** follows.
+- Global search sheet (⌘K / Ctrl K); redesigned Import, Chat, Settings, sign-in and not-found screens.
+- Company logos in contract rows.
+
+### API
+- Dashboard items include `bucket_id` and, in `mode=real`, `due_date`.
+
+### Removed
+- `recharts` dependency.
+
+---
+
+## [2.7.0] — 2026-12-06
 
 ### Added
 - Remote MCP connector at `/mcp` (Streamable HTTP, OAuth 2.1 resource server) with 20 tools for subscriptions, insurances, dashboards and search. See `docs/mcp-server.md`.

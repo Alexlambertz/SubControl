@@ -1,0 +1,1121 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T19:38:52+00:00",
+  "title": "Design System: SubControl",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Cream Ground",
+        "canonical": "#FBF1E6",
+        "tonalRamp": [
+          "oklch(15% 0.005 70)",
+          "oklch(26% 0.010 70)",
+          "oklch(38% 0.015 70)",
+          "oklch(49% 0.017 70)",
+          "oklch(61% 0.018 70)",
+          "oklch(72% 0.017 70)",
+          "oklch(84% 0.014 70)",
+          "oklch(95% 0.009 70)"
+        ]
+      },
+      "ground-deep": {
+        "role": "neutral",
+        "displayName": "Deep Cream",
+        "canonical": "#F4E6D6",
+        "tonalRamp": [
+          "oklch(15% 0.007 71)",
+          "oklch(26% 0.014 71)",
+          "oklch(38% 0.021 71)",
+          "oklch(49% 0.025 71)",
+          "oklch(61% 0.026 71)",
+          "oklch(72% 0.025 71)",
+          "oklch(84% 0.020 71)",
+          "oklch(95% 0.013 71)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Card White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(26% 0.000 90)",
+          "oklch(38% 0.000 90)",
+          "oklch(49% 0.000 90)",
+          "oklch(61% 0.000 90)",
+          "oklch(72% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#EFE0CF",
+        "tonalRamp": [
+          "oklch(15% 0.007 71)",
+          "oklch(26% 0.015 71)",
+          "oklch(38% 0.023 71)",
+          "oklch(49% 0.027 71)",
+          "oklch(61% 0.028 71)",
+          "oklch(72% 0.026 71)",
+          "oklch(84% 0.022 71)",
+          "oklch(95% 0.014 71)"
+        ]
+      },
+      "field-border": {
+        "role": "neutral",
+        "displayName": "Field Border",
+        "canonical": "#9C8672",
+        "tonalRamp": [
+          "oklch(15% 0.010 64)",
+          "oklch(26% 0.022 64)",
+          "oklch(38% 0.032 64)",
+          "oklch(49% 0.038 64)",
+          "oklch(61% 0.039 64)",
+          "oklch(72% 0.037 64)",
+          "oklch(84% 0.031 64)",
+          "oklch(95% 0.020 64)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Warm Ink",
+        "canonical": "#2B2320",
+        "tonalRamp": [
+          "oklch(15% 0.003 42)",
+          "oklch(26% 0.007 42)",
+          "oklch(38% 0.011 42)",
+          "oklch(49% 0.013 42)",
+          "oklch(61% 0.013 42)",
+          "oklch(72% 0.013 42)",
+          "oklch(84% 0.010 42)",
+          "oklch(95% 0.007 42)"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#5E5048",
+        "tonalRamp": [
+          "oklch(15% 0.006 52)",
+          "oklch(26% 0.012 52)",
+          "oklch(38% 0.018 52)",
+          "oklch(49% 0.022 52)",
+          "oklch(61% 0.023 52)",
+          "oklch(72% 0.021 52)",
+          "oklch(84% 0.018 52)",
+          "oklch(95% 0.012 52)"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#6F5F54",
+        "tonalRamp": [
+          "oklch(15% 0.007 57)",
+          "oklch(26% 0.015 57)",
+          "oklch(38% 0.022 57)",
+          "oklch(49% 0.026 57)",
+          "oklch(61% 0.027 57)",
+          "oklch(72% 0.025 57)",
+          "oklch(84% 0.021 57)",
+          "oklch(95% 0.014 57)"
+        ]
+      },
+      "action": {
+        "role": "primary",
+        "displayName": "Pressable Coral",
+        "canonical": "#CF3D19",
+        "tonalRamp": [
+          "oklch(15% 0.047 34)",
+          "oklch(26% 0.103 34)",
+          "oklch(38% 0.151 34)",
+          "oklch(49% 0.180 34)",
+          "oklch(61% 0.188 34)",
+          "oklch(72% 0.177 34)",
+          "oklch(84% 0.147 34)",
+          "oklch(95% 0.096 34)"
+        ]
+      },
+      "action-text": {
+        "role": "primary",
+        "displayName": "Coral Ink",
+        "canonical": "#B93616",
+        "tonalRamp": [
+          "oklch(15% 0.043 34)",
+          "oklch(26% 0.095 34)",
+          "oklch(38% 0.139 34)",
+          "oklch(49% 0.165 34)",
+          "oklch(61% 0.173 34)",
+          "oklch(72% 0.163 34)",
+          "oklch(84% 0.134 34)",
+          "oklch(95% 0.088 34)"
+        ]
+      },
+      "action-soft": {
+        "role": "primary",
+        "displayName": "Coral Wash",
+        "canonical": "#FFE3D8",
+        "tonalRamp": [
+          "oklch(15% 0.009 43)",
+          "oklch(26% 0.019 43)",
+          "oklch(38% 0.028 43)",
+          "oklch(49% 0.033 43)",
+          "oklch(61% 0.034 43)",
+          "oklch(72% 0.032 43)",
+          "oklch(84% 0.027 43)",
+          "oklch(95% 0.018 43)"
+        ]
+      },
+      "focus": {
+        "role": "primary",
+        "displayName": "Focus Coral",
+        "canonical": "#CF3D19",
+        "tonalRamp": [
+          "oklch(15% 0.047 34)",
+          "oklch(26% 0.103 34)",
+          "oklch(38% 0.151 34)",
+          "oklch(49% 0.180 34)",
+          "oklch(61% 0.188 34)",
+          "oklch(72% 0.177 34)",
+          "oklch(84% 0.147 34)",
+          "oklch(95% 0.096 34)"
+        ]
+      },
+      "on-action": {
+        "role": "primary",
+        "displayName": "On Coral",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(26% 0.000 90)",
+          "oklch(38% 0.000 90)",
+          "oklch(49% 0.000 90)",
+          "oklch(61% 0.000 90)",
+          "oklch(72% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "scrim": {
+        "role": "neutral",
+        "displayName": "Warm Scrim",
+        "canonical": "rgb(43 35 32 / 0.45)",
+        "tonalRamp": [
+          "oklch(15% 0.003 42)",
+          "oklch(26% 0.007 42)",
+          "oklch(38% 0.011 42)",
+          "oklch(49% 0.013 42)",
+          "oklch(61% 0.013 42)",
+          "oklch(72% 0.013 42)",
+          "oklch(84% 0.010 42)",
+          "oklch(95% 0.007 42)"
+        ]
+      },
+      "success": {
+        "role": "tertiary",
+        "displayName": "Success Green",
+        "canonical": "#1F7A4D",
+        "tonalRamp": [
+          "oklch(15% 0.028 157)",
+          "oklch(26% 0.061 157)",
+          "oklch(38% 0.089 157)",
+          "oklch(49% 0.105 157)",
+          "oklch(61% 0.110 157)",
+          "oklch(72% 0.104 157)",
+          "oklch(84% 0.086 157)",
+          "oklch(95% 0.056 157)"
+        ]
+      },
+      "success-soft": {
+        "role": "tertiary",
+        "displayName": "Success Wash",
+        "canonical": "#E3F3EA",
+        "tonalRamp": [
+          "oklch(15% 0.005 161)",
+          "oklch(26% 0.011 161)",
+          "oklch(38% 0.017 161)",
+          "oklch(49% 0.020 161)",
+          "oklch(61% 0.021 161)",
+          "oklch(72% 0.019 161)",
+          "oklch(84% 0.016 161)",
+          "oklch(95% 0.011 161)"
+        ]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "Warning Amber",
+        "canonical": "#8A5A00",
+        "tonalRamp": [
+          "oklch(15% 0.027 73)",
+          "oklch(26% 0.059 73)",
+          "oklch(38% 0.087 73)",
+          "oklch(49% 0.103 73)",
+          "oklch(61% 0.108 73)",
+          "oklch(72% 0.102 73)",
+          "oklch(84% 0.084 73)",
+          "oklch(95% 0.055 73)"
+        ]
+      },
+      "warning-soft": {
+        "role": "tertiary",
+        "displayName": "Warning Wash",
+        "canonical": "#FFF1CC",
+        "tonalRamp": [
+          "oklch(15% 0.013 90)",
+          "oklch(26% 0.028 90)",
+          "oklch(38% 0.040 90)",
+          "oklch(49% 0.048 90)",
+          "oklch(61% 0.050 90)",
+          "oklch(72% 0.047 90)",
+          "oklch(84% 0.039 90)",
+          "oklch(95% 0.026 90)"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Danger Red",
+        "canonical": "#B3261E",
+        "tonalRamp": [
+          "oklch(15% 0.045 29)",
+          "oklch(26% 0.098 29)",
+          "oklch(38% 0.143 29)",
+          "oklch(49% 0.170 29)",
+          "oklch(61% 0.178 29)",
+          "oklch(72% 0.168 29)",
+          "oklch(84% 0.139 29)",
+          "oklch(95% 0.091 29)"
+        ]
+      },
+      "danger-soft": {
+        "role": "tertiary",
+        "displayName": "Danger Wash",
+        "canonical": "#FDE7E4",
+        "tonalRamp": [
+          "oklch(15% 0.006 27)",
+          "oklch(26% 0.013 27)",
+          "oklch(38% 0.020 27)",
+          "oklch(49% 0.023 27)",
+          "oklch(61% 0.024 27)",
+          "oklch(72% 0.023 27)",
+          "oklch(84% 0.019 27)",
+          "oklch(95% 0.012 27)"
+        ]
+      },
+      "bucket-1": {
+        "role": "secondary",
+        "displayName": "Bucket Teal",
+        "canonical": "#0F8B8D",
+        "tonalRamp": [
+          "oklch(15% 0.024 197)",
+          "oklch(26% 0.053 197)",
+          "oklch(38% 0.077 197)",
+          "oklch(49% 0.092 197)",
+          "oklch(61% 0.096 197)",
+          "oklch(72% 0.090 197)",
+          "oklch(84% 0.075 197)",
+          "oklch(95% 0.049 197)"
+        ]
+      },
+      "bucket-2": {
+        "role": "secondary",
+        "displayName": "Bucket Indigo",
+        "canonical": "#4B5BD6",
+        "tonalRamp": [
+          "oklch(15% 0.047 273)",
+          "oklch(26% 0.103 273)",
+          "oklch(38% 0.151 273)",
+          "oklch(49% 0.179 273)",
+          "oklch(61% 0.188 273)",
+          "oklch(72% 0.177 273)",
+          "oklch(84% 0.146 273)",
+          "oklch(95% 0.096 273)"
+        ]
+      },
+      "bucket-3": {
+        "role": "secondary",
+        "displayName": "Bucket Plum",
+        "canonical": "#A23B8C",
+        "tonalRamp": [
+          "oklch(15% 0.041 337)",
+          "oklch(26% 0.091 337)",
+          "oklch(38% 0.133 337)",
+          "oklch(49% 0.158 337)",
+          "oklch(61% 0.165 337)",
+          "oklch(72% 0.155 337)",
+          "oklch(84% 0.129 337)",
+          "oklch(95% 0.084 337)"
+        ]
+      },
+      "bucket-4": {
+        "role": "secondary",
+        "displayName": "Bucket Olive",
+        "canonical": "#5E7D1E",
+        "tonalRamp": [
+          "oklch(15% 0.031 126)",
+          "oklch(26% 0.069 126)",
+          "oklch(38% 0.100 126)",
+          "oklch(49% 0.119 126)",
+          "oklch(61% 0.125 126)",
+          "oklch(72% 0.118 126)",
+          "oklch(84% 0.097 126)",
+          "oklch(95% 0.064 126)"
+        ]
+      },
+      "bucket-5": {
+        "role": "secondary",
+        "displayName": "Bucket Ochre",
+        "canonical": "#B07800",
+        "tonalRamp": [
+          "oklch(15% 0.032 76)",
+          "oklch(26% 0.071 76)",
+          "oklch(38% 0.104 76)",
+          "oklch(49% 0.123 76)",
+          "oklch(61% 0.129 76)",
+          "oklch(72% 0.121 76)",
+          "oklch(84% 0.100 76)",
+          "oklch(95% 0.066 76)"
+        ]
+      },
+      "bucket-6": {
+        "role": "secondary",
+        "displayName": "Bucket Sky",
+        "canonical": "#2F7BC0",
+        "tonalRamp": [
+          "oklch(15% 0.032 249)",
+          "oklch(26% 0.071 249)",
+          "oklch(38% 0.104 249)",
+          "oklch(49% 0.124 249)",
+          "oklch(61% 0.130 249)",
+          "oklch(72% 0.122 249)",
+          "oklch(84% 0.101 249)",
+          "oklch(95% 0.066 249)"
+        ]
+      },
+      "bucket-7": {
+        "role": "secondary",
+        "displayName": "Bucket Slate",
+        "canonical": "#5B6B7A",
+        "tonalRamp": [
+          "oklch(15% 0.008 247)",
+          "oklch(26% 0.017 247)",
+          "oklch(38% 0.025 247)",
+          "oklch(49% 0.029 247)",
+          "oklch(61% 0.031 247)",
+          "oklch(72% 0.029 247)",
+          "oklch(84% 0.024 247)",
+          "oklch(95% 0.016 247)"
+        ]
+      },
+      "bucket-8": {
+        "role": "secondary",
+        "displayName": "Bucket Pine",
+        "canonical": "#3C7D5A",
+        "tonalRamp": [
+          "oklch(15% 0.022 158)",
+          "oklch(26% 0.048 158)",
+          "oklch(38% 0.070 158)",
+          "oklch(49% 0.083 158)",
+          "oklch(61% 0.087 158)",
+          "oklch(72% 0.082 158)",
+          "oklch(84% 0.068 158)",
+          "oklch(95% 0.045 158)"
+        ]
+      },
+      "track": {
+        "role": "neutral",
+        "displayName": "Track",
+        "canonical": "#F0E2D2",
+        "tonalRamp": [
+          "oklch(15% 0.007 71)",
+          "oklch(26% 0.014 71)",
+          "oklch(38% 0.021 71)",
+          "oklch(49% 0.025 71)",
+          "oklch(61% 0.026 71)",
+          "oklch(72% 0.025 71)",
+          "oklch(84% 0.020 71)",
+          "oklch(95% 0.013 71)"
+        ]
+      },
+      "track-ontop": {
+        "role": "neutral",
+        "displayName": "Caramel",
+        "canonical": "#B0764A",
+        "tonalRamp": [
+          "oklch(15% 0.024 57)",
+          "oklch(26% 0.052 57)",
+          "oklch(38% 0.076 57)",
+          "oklch(49% 0.090 57)",
+          "oklch(61% 0.094 57)",
+          "oklch(72% 0.089 57)",
+          "oklch(84% 0.073 57)",
+          "oklch(95% 0.048 57)"
+        ]
+      },
+      "ground-dark": {
+        "role": "neutral",
+        "displayName": "Cream Ground (dark)",
+        "canonical": "#1C1511",
+        "tonalRamp": [
+          "oklch(15% 0.003 51)",
+          "oklch(26% 0.008 51)",
+          "oklch(38% 0.011 51)",
+          "oklch(49% 0.013 51)",
+          "oklch(61% 0.014 51)",
+          "oklch(72% 0.013 51)",
+          "oklch(84% 0.011 51)",
+          "oklch(95% 0.007 51)"
+        ]
+      },
+      "ground-deep-dark": {
+        "role": "neutral",
+        "displayName": "Deep Cream (dark)",
+        "canonical": "#140E0B",
+        "tonalRamp": [
+          "oklch(15% 0.003 48)",
+          "oklch(26% 0.007 48)",
+          "oklch(38% 0.010 48)",
+          "oklch(49% 0.011 48)",
+          "oklch(61% 0.012 48)",
+          "oklch(72% 0.011 48)",
+          "oklch(84% 0.009 48)",
+          "oklch(95% 0.006 48)"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Card White (dark)",
+        "canonical": "#2A211C",
+        "tonalRamp": [
+          "oklch(15% 0.004 51)",
+          "oklch(26% 0.009 51)",
+          "oklch(38% 0.013 51)",
+          "oklch(49% 0.016 51)",
+          "oklch(61% 0.017 51)",
+          "oklch(72% 0.016 51)",
+          "oklch(84% 0.013 51)",
+          "oklch(95% 0.008 51)"
+        ]
+      },
+      "hairline-dark": {
+        "role": "neutral",
+        "displayName": "Hairline (dark)",
+        "canonical": "#3A2E26",
+        "tonalRamp": [
+          "oklch(15% 0.006 55)",
+          "oklch(26% 0.012 55)",
+          "oklch(38% 0.018 55)",
+          "oklch(49% 0.021 55)",
+          "oklch(61% 0.022 55)",
+          "oklch(72% 0.021 55)",
+          "oklch(84% 0.017 55)",
+          "oklch(95% 0.011 55)"
+        ]
+      },
+      "field-border-dark": {
+        "role": "neutral",
+        "displayName": "Field Border (dark)",
+        "canonical": "#8E7863",
+        "tonalRamp": [
+          "oklch(15% 0.010 66)",
+          "oklch(26% 0.023 66)",
+          "oklch(38% 0.033 66)",
+          "oklch(49% 0.039 66)",
+          "oklch(61% 0.041 66)",
+          "oklch(72% 0.039 66)",
+          "oklch(84% 0.032 66)",
+          "oklch(95% 0.021 66)"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Warm Ink (dark)",
+        "canonical": "#F7EDE0",
+        "tonalRamp": [
+          "oklch(15% 0.005 75)",
+          "oklch(26% 0.011 75)",
+          "oklch(38% 0.016 75)",
+          "oklch(49% 0.019 75)",
+          "oklch(61% 0.020 75)",
+          "oklch(72% 0.019 75)",
+          "oklch(84% 0.016 75)",
+          "oklch(95% 0.010 75)"
+        ]
+      },
+      "ink-soft-dark": {
+        "role": "neutral",
+        "displayName": "Soft Ink (dark)",
+        "canonical": "#D8C8B8",
+        "tonalRamp": [
+          "oklch(15% 0.007 67)",
+          "oklch(26% 0.016 67)",
+          "oklch(38% 0.023 67)",
+          "oklch(49% 0.027 67)",
+          "oklch(61% 0.028 67)",
+          "oklch(72% 0.027 67)",
+          "oklch(84% 0.022 67)",
+          "oklch(95% 0.014 67)"
+        ]
+      },
+      "ink-muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted Ink (dark)",
+        "canonical": "#BCA996",
+        "tonalRamp": [
+          "oklch(15% 0.009 67)",
+          "oklch(26% 0.019 67)",
+          "oklch(38% 0.028 67)",
+          "oklch(49% 0.033 67)",
+          "oklch(61% 0.035 67)",
+          "oklch(72% 0.033 67)",
+          "oklch(84% 0.027 67)",
+          "oklch(95% 0.018 67)"
+        ]
+      },
+      "action-dark": {
+        "role": "primary",
+        "displayName": "Pressable Coral (dark)",
+        "canonical": "#CF3D19",
+        "tonalRamp": [
+          "oklch(15% 0.047 34)",
+          "oklch(26% 0.103 34)",
+          "oklch(38% 0.151 34)",
+          "oklch(49% 0.180 34)",
+          "oklch(61% 0.188 34)",
+          "oklch(72% 0.177 34)",
+          "oklch(84% 0.147 34)",
+          "oklch(95% 0.096 34)"
+        ]
+      },
+      "action-text-dark": {
+        "role": "primary",
+        "displayName": "Coral Ink (dark)",
+        "canonical": "#FF8F6B",
+        "tonalRamp": [
+          "oklch(15% 0.036 39)",
+          "oklch(26% 0.079 39)",
+          "oklch(38% 0.116 39)",
+          "oklch(49% 0.138 39)",
+          "oklch(61% 0.145 39)",
+          "oklch(72% 0.136 39)",
+          "oklch(84% 0.113 39)",
+          "oklch(95% 0.074 39)"
+        ]
+      },
+      "action-soft-dark": {
+        "role": "primary",
+        "displayName": "Coral Wash (dark)",
+        "canonical": "#4A2418",
+        "tonalRamp": [
+          "oklch(15% 0.015 38)",
+          "oklch(26% 0.034 38)",
+          "oklch(38% 0.049 38)",
+          "oklch(49% 0.059 38)",
+          "oklch(61% 0.061 38)",
+          "oklch(72% 0.058 38)",
+          "oklch(84% 0.048 38)",
+          "oklch(95% 0.031 38)"
+        ]
+      },
+      "focus-dark": {
+        "role": "primary",
+        "displayName": "Focus Coral (dark)",
+        "canonical": "#FF8F6B",
+        "tonalRamp": [
+          "oklch(15% 0.036 39)",
+          "oklch(26% 0.079 39)",
+          "oklch(38% 0.116 39)",
+          "oklch(49% 0.138 39)",
+          "oklch(61% 0.145 39)",
+          "oklch(72% 0.136 39)",
+          "oklch(84% 0.113 39)",
+          "oklch(95% 0.074 39)"
+        ]
+      },
+      "scrim-dark": {
+        "role": "neutral",
+        "displayName": "Warm Scrim (dark)",
+        "canonical": "rgb(0 0 0 / 0.6)",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(26% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(49% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(72% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "success-dark": {
+        "role": "tertiary",
+        "displayName": "Success Green (dark)",
+        "canonical": "#6FD3A0",
+        "tonalRamp": [
+          "oklch(15% 0.030 160)",
+          "oklch(26% 0.066 160)",
+          "oklch(38% 0.097 160)",
+          "oklch(49% 0.115 160)",
+          "oklch(61% 0.120 160)",
+          "oklch(72% 0.113 160)",
+          "oklch(84% 0.094 160)",
+          "oklch(95% 0.061 160)"
+        ]
+      },
+      "success-soft-dark": {
+        "role": "tertiary",
+        "displayName": "Success Wash (dark)",
+        "canonical": "#17382B",
+        "tonalRamp": [
+          "oklch(15% 0.011 165)",
+          "oklch(26% 0.025 165)",
+          "oklch(38% 0.037 165)",
+          "oklch(49% 0.044 165)",
+          "oklch(61% 0.046 165)",
+          "oklch(72% 0.043 165)",
+          "oklch(84% 0.036 165)",
+          "oklch(95% 0.023 165)"
+        ]
+      },
+      "warning-dark": {
+        "role": "tertiary",
+        "displayName": "Warning Amber (dark)",
+        "canonical": "#F2C14E",
+        "tonalRamp": [
+          "oklch(15% 0.035 85)",
+          "oklch(26% 0.077 85)",
+          "oklch(38% 0.113 85)",
+          "oklch(49% 0.135 85)",
+          "oklch(61% 0.141 85)",
+          "oklch(72% 0.133 85)",
+          "oklch(84% 0.110 85)",
+          "oklch(95% 0.072 85)"
+        ]
+      },
+      "warning-soft-dark": {
+        "role": "tertiary",
+        "displayName": "Warning Wash (dark)",
+        "canonical": "#3D3013",
+        "tonalRamp": [
+          "oklch(15% 0.012 85)",
+          "oklch(26% 0.026 85)",
+          "oklch(38% 0.038 85)",
+          "oklch(49% 0.046 85)",
+          "oklch(61% 0.048 85)",
+          "oklch(72% 0.045 85)",
+          "oklch(84% 0.037 85)",
+          "oklch(95% 0.024 85)"
+        ]
+      },
+      "danger-dark": {
+        "role": "tertiary",
+        "displayName": "Danger Red (dark)",
+        "canonical": "#FF9A92",
+        "tonalRamp": [
+          "oklch(15% 0.031 25)",
+          "oklch(26% 0.067 25)",
+          "oklch(38% 0.098 25)",
+          "oklch(49% 0.117 25)",
+          "oklch(61% 0.122 25)",
+          "oklch(72% 0.115 25)",
+          "oklch(84% 0.095 25)",
+          "oklch(95% 0.062 25)"
+        ]
+      },
+      "danger-soft-dark": {
+        "role": "tertiary",
+        "displayName": "Danger Wash (dark)",
+        "canonical": "#432220",
+        "tonalRamp": [
+          "oklch(15% 0.013 24)",
+          "oklch(26% 0.028 24)",
+          "oklch(38% 0.041 24)",
+          "oklch(49% 0.049 24)",
+          "oklch(61% 0.051 24)",
+          "oklch(72% 0.048 24)",
+          "oklch(84% 0.040 24)",
+          "oklch(95% 0.026 24)"
+        ]
+      },
+      "bucket-1-dark": {
+        "role": "secondary",
+        "displayName": "Bucket Teal (dark)",
+        "canonical": "#3FC1C3",
+        "tonalRamp": [
+          "oklch(15% 0.028 197)",
+          "oklch(26% 0.061 197)",
+          "oklch(38% 0.089 197)",
+          "oklch(49% 0.105 197)",
+          "oklch(61% 0.110 197)",
+          "oklch(72% 0.104 197)",
+          "oklch(84% 0.086 197)",
+          "oklch(95% 0.056 197)"
+        ]
+      },
+      "bucket-2-dark": {
+        "role": "secondary",
+        "displayName": "Bucket Indigo (dark)",
+        "canonical": "#8A97FF",
+        "tonalRamp": [
+          "oklch(15% 0.038 276)",
+          "oklch(26% 0.083 276)",
+          "oklch(38% 0.122 276)",
+          "oklch(49% 0.145 276)",
+          "oklch(61% 0.152 276)",
+          "oklch(72% 0.143 276)",
+          "oklch(84% 0.118 276)",
+          "oklch(95% 0.077 276)"
+        ]
+      },
+      "bucket-3-dark": {
+        "role": "secondary",
+        "displayName": "Bucket Plum (dark)",
+        "canonical": "#E27BCB",
+        "tonalRamp": [
+          "oklch(15% 0.040 336)",
+          "oklch(26% 0.088 336)",
+          "oklch(38% 0.128 336)",
+          "oklch(49% 0.152 336)",
+          "oklch(61% 0.160 336)",
+          "oklch(72% 0.150 336)",
+          "oklch(84% 0.124 336)",
+          "oklch(95% 0.081 336)"
+        ]
+      },
+      "bucket-4-dark": {
+        "role": "secondary",
+        "displayName": "Bucket Olive (dark)",
+        "canonical": "#9CC152",
+        "tonalRamp": [
+          "oklch(15% 0.036 125)",
+          "oklch(26% 0.080 125)",
+          "oklch(38% 0.117 125)",
+          "oklch(49% 0.138 125)",
+          "oklch(61% 0.145 125)",
+          "oklch(72% 0.137 125)",
+          "oklch(84% 0.113 125)",
+          "oklch(95% 0.074 125)"
+        ]
+      },
+      "bucket-5-dark": {
+        "role": "secondary",
+        "displayName": "Bucket Ochre (dark)",
+        "canonical": "#E0A92E",
+        "tonalRamp": [
+          "oklch(15% 0.036 82)",
+          "oklch(26% 0.079 82)",
+          "oklch(38% 0.116 82)",
+          "oklch(49% 0.138 82)",
+          "oklch(61% 0.145 82)",
+          "oklch(72% 0.136 82)",
+          "oklch(84% 0.112 82)",
+          "oklch(95% 0.074 82)"
+        ]
+      },
+      "bucket-6-dark": {
+        "role": "secondary",
+        "displayName": "Bucket Sky (dark)",
+        "canonical": "#6AB0F0",
+        "tonalRamp": [
+          "oklch(15% 0.029 248)",
+          "oklch(26% 0.064 248)",
+          "oklch(38% 0.094 248)",
+          "oklch(49% 0.112 248)",
+          "oklch(61% 0.117 248)",
+          "oklch(72% 0.110 248)",
+          "oklch(84% 0.091 248)",
+          "oklch(95% 0.060 248)"
+        ]
+      },
+      "bucket-7-dark": {
+        "role": "secondary",
+        "displayName": "Bucket Slate (dark)",
+        "canonical": "#9FB0C0",
+        "tonalRamp": [
+          "oklch(15% 0.007 247)",
+          "oklch(26% 0.016 247)",
+          "oklch(38% 0.024 247)",
+          "oklch(49% 0.029 247)",
+          "oklch(61% 0.030 247)",
+          "oklch(72% 0.028 247)",
+          "oklch(84% 0.023 247)",
+          "oklch(95% 0.015 247)"
+        ]
+      },
+      "bucket-8-dark": {
+        "role": "secondary",
+        "displayName": "Bucket Pine (dark)",
+        "canonical": "#6FC595",
+        "tonalRamp": [
+          "oklch(15% 0.027 158)",
+          "oklch(26% 0.060 158)",
+          "oklch(38% 0.088 158)",
+          "oklch(49% 0.105 158)",
+          "oklch(61% 0.110 158)",
+          "oklch(72% 0.103 158)",
+          "oklch(84% 0.085 158)",
+          "oklch(95% 0.056 158)"
+        ]
+      },
+      "track-dark": {
+        "role": "neutral",
+        "displayName": "Track (dark)",
+        "canonical": "#3A2E26",
+        "tonalRamp": [
+          "oklch(15% 0.006 55)",
+          "oklch(26% 0.012 55)",
+          "oklch(38% 0.018 55)",
+          "oklch(49% 0.021 55)",
+          "oklch(61% 0.022 55)",
+          "oklch(72% 0.021 55)",
+          "oklch(84% 0.017 55)",
+          "oklch(95% 0.011 55)"
+        ]
+      },
+      "track-ontop-dark": {
+        "role": "neutral",
+        "displayName": "Caramel (dark)",
+        "canonical": "#D49A6A",
+        "tonalRamp": [
+          "oklch(15% 0.024 60)",
+          "oklch(26% 0.052 60)",
+          "oklch(38% 0.076 60)",
+          "oklch(49% 0.090 60)",
+          "oklch(61% 0.094 60)",
+          "oklch(72% 0.089 60)",
+          "oklch(84% 0.073 60)",
+          "oklch(95% 0.048 60)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "total": {
+        "displayName": "Total",
+        "purpose": "The month amount inside the summary sentence."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Summary sentence and desktop page title."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card and sheet headings, day numerals."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "Comparison sentence, empty states, row amounts."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, navigation, row names."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Field labels, chips, metadata; the smallest size."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 1px 2px rgb(70 40 15 / 0.06), 0 10px 28px -14px rgb(70 40 15 / 0.18)",
+        "purpose": "Resting cards and the selected segment."
+      },
+      {
+        "name": "card-dark",
+        "value": "0 1px 2px rgb(0 0 0 / 0.35), 0 12px 28px -14px rgb(0 0 0 / 0.6)",
+        "purpose": "Card shadow in the dark theme."
+      },
+      {
+        "name": "float",
+        "value": "0 2px 4px rgb(70 40 15 / 0.10), 0 16px 32px -12px rgb(70 40 15 / 0.30)",
+        "purpose": "Floating button, sheets, dialogs, menus, toasts."
+      },
+      {
+        "name": "float-dark",
+        "value": "0 2px 4px rgb(0 0 0 / 0.4), 0 16px 32px -12px rgb(0 0 0 / 0.7)",
+        "purpose": "Float shadow in the dark theme."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-quart",
+        "value": "cubic-bezier(0.25, 1, 0.5, 1)",
+        "purpose": "Default easing."
+      },
+      {
+        "name": "duration-press",
+        "value": "140ms",
+        "purpose": "Press scale and hover fills."
+      },
+      {
+        "name": "duration-sheet",
+        "value": "240ms",
+        "purpose": "Sheet slide-up and dialog pop."
+      },
+      {
+        "name": "duration-settle",
+        "value": "700ms",
+        "purpose": "Money track fill; the usual tick fades in after 500ms."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one coral fill: the main action of a screen or sheet.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14M12 5v14\"/></svg>Add contract</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 24px; border-radius: 9999px; border: 0; font-family: var(--font-sans, 'Nunito Variable', Nunito, ui-rounded, system-ui, sans-serif); font-size: 15px; font-weight: 700; cursor: pointer; transition: transform 140ms cubic-bezier(0.25,1,0.5,1), background-color 140ms, filter 140ms; background: var(--color-action, #CF3D19); color: #fff; } .ds-btn-primary:hover { filter: brightness(0.9); } .ds-btn-primary:active { transform: scale(0.98); } .ds-btn-primary:focus-visible { outline: 3px solid var(--color-focus, #CF3D19); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined neutral action beside a primary one.",
+      "html": "<button class=\"ds-btn-secondary\">Filters</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 24px; border-radius: 9999px; border: 0; font-family: var(--font-sans, 'Nunito Variable', Nunito, ui-rounded, system-ui, sans-serif); font-size: 15px; font-weight: 700; cursor: pointer; transition: transform 140ms cubic-bezier(0.25,1,0.5,1), background-color 140ms, filter 140ms; background: var(--color-surface, #FFFFFF); color: var(--color-ink, #2B2320); border: 1.5px solid var(--color-field-border, #9C8672); } .ds-btn-secondary:hover { background: var(--color-ground-deep, #F4E6D6); } .ds-btn-secondary:active { transform: scale(0.98); } .ds-btn-secondary:focus-visible { outline: 3px solid var(--color-focus, #CF3D19); outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Low-emphasis action, such as Undo.",
+      "html": "<button class=\"ds-btn-ghost\">Undo</button>",
+      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 24px; border-radius: 9999px; border: 0; font-family: var(--font-sans, 'Nunito Variable', Nunito, ui-rounded, system-ui, sans-serif); font-size: 15px; font-weight: 700; cursor: pointer; transition: transform 140ms cubic-bezier(0.25,1,0.5,1), background-color 140ms, filter 140ms; background: transparent; color: var(--color-action-text, #B93616); } .ds-btn-ghost:hover { background: var(--color-action-soft, #FFE3D8); } .ds-btn-ghost:active { transform: scale(0.98); } .ds-btn-ghost:focus-visible { outline: 3px solid var(--color-focus, #CF3D19); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labelled 48px field.",
+      "html": "<label class=\"ds-field\">Name<input class=\"ds-input\" placeholder=\"Netflix\"></label>",
+      "css": ".ds-field { display: block; font-family: var(--font-sans, 'Nunito Variable', Nunito, ui-rounded, system-ui, sans-serif); font-size: 13px; font-weight: 700; color: var(--color-ink, #2B2320); } .ds-input { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1.5px solid var(--color-field-border, #9C8672); background: var(--color-surface, #FFFFFF); color: var(--color-ink, #2B2320); font-family: var(--font-sans, 'Nunito Variable', Nunito, ui-rounded, system-ui, sans-serif); font-size: 15px; font-weight: 500; } .ds-input::placeholder { color: var(--color-ink-muted, #6F5F54); } .ds-input:focus-visible { outline: 3px solid var(--color-focus, #CF3D19); outline-offset: 2px; }"
+    },
+    {
+      "name": "Owner Chip",
+      "kind": "chip",
+      "refersTo": "chip-owner",
+      "description": "Whose cost it is, with the bucket identity dot.",
+      "html": "<span class=\"ds-chip\"><span class=\"ds-chip-dot\"></span>Alex</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 9999px; background: var(--color-ground-deep, #F4E6D6); color: var(--color-ink, #2B2320); font-family: var(--font-sans, 'Nunito Variable', Nunito, ui-rounded, system-ui, sans-serif); font-size: 13px; font-weight: 700; } .ds-chip-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-bucket-1, #0F8B8D); }"
+    },
+    {
+      "name": "Rail Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Desktop destinations; the current one is a coral wash pill.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-nav-active\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></svg>Home</a><a class=\"ds-nav-item\" href=\"#\">Contracts</a></nav>",
+      "css": ".ds-nav { display: flex; flex-direction: column; gap: 4px; width: 232px; } .ds-nav-item { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border-radius: 9999px; color: var(--color-ink-soft, #5E5048); text-decoration: none; font-family: var(--font-sans, 'Nunito Variable', Nunito, ui-rounded, system-ui, sans-serif); font-size: 15px; font-weight: 700; } .ds-nav-item:hover { background: var(--color-ground-deep, #F4E6D6); color: var(--color-ink, #2B2320); } .ds-nav-active, .ds-nav-active:hover { background: var(--color-action-soft, #FFE3D8); color: var(--color-action-text, #B93616); } .ds-nav-item:focus-visible { outline: 3px solid var(--color-focus, #CF3D19); outline-offset: 2px; }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "custom",
+      "refersTo": "segmented-control",
+      "description": "Switches the view without using coral.",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-btn\" aria-pressed=\"true\">All</button><button class=\"ds-seg-btn\" aria-pressed=\"false\">Subscriptions</button><button class=\"ds-seg-btn\" aria-pressed=\"false\">Insurance</button></div>",
+      "css": ".ds-seg { display: inline-flex; padding: 4px; border-radius: 9999px; background: var(--color-ground-deep, #F4E6D6); } .ds-seg-btn { min-height: 40px; padding: 0 16px; border: 0; border-radius: 9999px; background: transparent; color: var(--color-ink-soft, #5E5048); font-family: var(--font-sans, 'Nunito Variable', Nunito, ui-rounded, system-ui, sans-serif); font-size: 15px; font-weight: 700; cursor: pointer; } .ds-seg-btn:hover { color: var(--color-ink, #2B2320); } .ds-seg-btn[aria-pressed=\"true\"] { background: var(--color-surface, #FFFFFF); color: var(--color-ink, #2B2320); box-shadow: var(--shadow-card, 0 1px 2px rgb(70 40 15 / 0.06), 0 10px 28px -14px rgb(70 40 15 / 0.18)); } .ds-seg-btn:focus-visible { outline: 3px solid var(--color-focus, #CF3D19); outline-offset: 2px; }"
+    },
+    {
+      "name": "Month Summary Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Signature: the month as a sentence with the money track and usual tick.",
+      "html": "<section class=\"ds-card\"><h2 class=\"ds-sentence\">You’ll pay <span class=\"ds-total\">212,22 €</span> in December</h2><p class=\"ds-compare\">That’s 77,00 € more than usual.</p><div class=\"ds-usual\">usual</div><div class=\"ds-trackwrap\"><div class=\"ds-track\"><div class=\"ds-ontop\"></div><div class=\"ds-base\"></div></div><span class=\"ds-tick\"></span></div><div class=\"ds-legend\"><span>Usual <b>135,22 €</b></span><span>Extra this month <b>77,00 €</b></span></div></section>",
+      "css": ".ds-card { max-width: 560px; padding: 24px; border-radius: 24px; background: var(--color-surface, #FFFFFF); box-shadow: var(--shadow-card, 0 1px 2px rgb(70 40 15 / 0.06), 0 10px 28px -14px rgb(70 40 15 / 0.18)); color: var(--color-ink, #2B2320); font-family: var(--font-sans, 'Nunito Variable', Nunito, ui-rounded, system-ui, sans-serif); } .ds-sentence { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.25; } .ds-total { font-size: 44px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; } .ds-compare { margin: 8px 0 12px; font-size: 17px; font-weight: 500; color: var(--color-ink-soft, #5E5048); } .ds-usual { width: 64%; text-align: right; font-size: 13px; font-weight: 700; color: var(--color-ink-soft, #5E5048); } .ds-trackwrap { position: relative; padding: 8px 0; } .ds-track { position: relative; height: 14px; border-radius: 9999px; overflow: hidden; background: var(--color-track, #F0E2D2); } .ds-ontop { position: absolute; inset: 0; background: var(--color-track-ontop, #B0764A); } .ds-base { position: absolute; top: 0; bottom: 0; left: 0; width: 63.7%; background: var(--color-ink, #2B2320); } .ds-tick { position: absolute; top: 0; bottom: 0; left: 63%; width: 10px; border-radius: 9999px; border-left: 3px solid var(--color-surface, #FFFFFF); border-right: 3px solid var(--color-surface, #FFFFFF); background: var(--color-ink, #2B2320); background-clip: padding-box; } .ds-legend { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--color-ink-muted, #6F5F54); } .ds-legend b { color: var(--color-ink, #2B2320); font-weight: 800; }"
+    },
+    {
+      "name": "Date Column Row",
+      "kind": "custom",
+      "description": "Signature: aligned day numeral, name with owner, amount.",
+      "html": "<button class=\"ds-row\"><span class=\"ds-day\"><b>14</b><small>MON</small></span><span class=\"ds-logo\">H</span><span class=\"ds-main\"><span class=\"ds-name\">Hetzner Storage</span><span class=\"ds-meta\"><span class=\"ds-owner\"><i></i>Alex</span>Hosting</span></span><span class=\"ds-amount\">9,40 €</span></button>",
+      "css": ".ds-row { display: flex; align-items: center; gap: 16px; width: 100%; max-width: 560px; padding: 12px; border: 0; border-radius: 14px; background: var(--color-surface, #FFFFFF); color: var(--color-ink, #2B2320); text-align: left; cursor: pointer; font-family: var(--font-sans, 'Nunito Variable', Nunito, ui-rounded, system-ui, sans-serif); } .ds-row:hover { background: var(--color-ground-deep, #F4E6D6); } .ds-row:focus-visible { outline: 3px solid var(--color-focus, #CF3D19); outline-offset: 2px; } .ds-day { display: flex; flex-direction: column; align-items: center; width: 44px; font-variant-numeric: tabular-nums; } .ds-day b { font-size: 22px; font-weight: 800; line-height: 1; } .ds-day small { margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--color-ink-muted, #6F5F54); } .ds-logo { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--color-ground-deep, #F4E6D6); color: var(--color-ink-soft, #5E5048); font-weight: 800; } .ds-main { flex: 1; display: flex; flex-direction: column; gap: 2px; } .ds-name { font-size: 15px; font-weight: 700; } .ds-meta { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--color-ink-muted, #6F5F54); } .ds-owner { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 9999px; background: var(--color-ground-deep, #F4E6D6); color: var(--color-ink, #2B2320); font-size: 13px; font-weight: 700; } .ds-owner i { width: 10px; height: 10px; border-radius: 50%; background: var(--color-bucket-1, #0F8B8D); } .ds-amount { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Money, Said Plainly",
+    "overview": "SubControl looks like a warm consumer app that two people share, and it talks about money the way a person would: \"You'll pay 212,22 € in December. That's 77,00 € more than usual.\" A tinted cream ground holds soft white cards with large radii, text is a warm near-black, and one coral is reserved for things you can press. The rounded humanist sans carries both the sentences and the figures, with tabular numerals wherever money or dates line up.\n\nThe system is phone-first and unhurried. A screen holds a few cards, each with one idea; rows are generous and tappable; management depth sits one step away in sheets and menus. Dark mode is the same world at night: a brown-black ground, lifted brown cards, cream ink, and the same coral fill.\n\nIt rejects three looks: the generic SaaS dashboard (a row of KPI tiles on white), cold fintech, and anything playful or gamified.",
+    "keyCharacteristics": [
+      "Warm tinted ground, soft cards, a single coral that is always pressable.",
+      "The key figure lives inside a sentence, not in a tile.",
+      "Amounts are the heaviest thing in any row.",
+      "Each bucket owns an identity hue; state colours are a separate set.",
+      "Due dates form a strict, aligned day-numeral column.",
+      "Light and dark from the same semantic tokens."
+    ],
+    "rules": [
+      {
+        "name": "The Pressable Coral Rule",
+        "body": "If it is coral, you can press it or it shows where your input is (focus, caret, selection, current page). Data bars, headings and illustrations never use it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Identity Is Not State Rule",
+        "body": "Bucket hues say whose or which; green, amber and red say how it is going. Neither set borrows from the other.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Data Rule",
+        "body": "Quantities are drawn in `ink` on `track`: category bars, the selected month in the year chart, the usual part of the money track.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Money Rule",
+        "body": "Every amount and date column uses tabular figures. Amounts are formatted German style with two decimals and the symbol after (`212,22 €`).",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Labels and headings are sentence case. Uppercase appears only in the weekday or month abbreviation under a day numeral (and the single-letter logo fallback).",
+        "section": "typography"
+      },
+      {
+        "name": "The Two Heights Rule",
+        "body": "Something either rests on the page (card) or floats over it (float). There is no third level and no hover lift; hover changes fill.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use semantic colour tokens so both themes work; check new screens in light and dark.",
+      "Do keep coral for pressable things and input position.",
+      "Do say what a number means in a plain sentence (\"That's 77,00 € more than usual.\").",
+      "Do show whose cost it is with a bucket dot or chip, and give a name wherever more than one bucket is in view.",
+      "Do pair every state colour with words or an icon.",
+      "Do keep touch targets at least 44px and respect reduced motion.",
+      "Do keep logo images on a white plate in both themes."
+    ],
+    "donts": [
+      "Don't open a screen with a row of KPI tiles.",
+      "Don't use cold greys or a pure white page background.",
+      "Don't add playful or gamified elements such as streaks, badges for effort or celebratory animation.",
+      "Don't use coral for chart bars, decoration or status.",
+      "Don't use a bucket hue to mean success, warning or error.",
+      "Don't nest a card inside a card.",
+      "Don't set text smaller than 13px or lighter than muted ink."
+    ]
+  }
+}

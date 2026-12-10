@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#FBF1E6;--surface:#fff;--hair:#EFE0CF;--ink:#2B2320;--soft:#5E5048;--muted:#6F5F54;--action:#CF3D19;--atext:#B93616;--asoft:#FFE3D8;--track:#F0E2D2;--ontop:#B0764A;--fb:#9C8672;
+--sh:0 1px 2px rgb(70 40 15/.06),0 10px 28px -14px rgb(70 40 15/.18)}
+*{box-sizing:border-box;margin:0}body{width:1440px;height:900px;overflow:hidden;background:var(--ground);color:var(--ink);font:500 15px/1.4 Nunito,ui-rounded,system-ui,sans-serif;display:grid;grid-template-columns:264px 1fr}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}.num{font-variant-numeric:tabular-nums}
+.rail{padding:24px 16px;display:flex;flex-direction:column;gap:4px}.brand{font:800 22px Nunito;padding:4px 12px 20px}
+.nv{display:flex;align-items:center;gap:12px;height:46px;padding:0 14px;border-radius:99px;font-weight:700;color:var(--soft)}.nv.on{background:var(--asoft);color:var(--atext)}
+.bk{margin-top:18px;padding:0 14px 6px;font:800 13px Nunito;color:var(--muted)}.bi{display:flex;align-items:center;gap:10px;height:42px;padding:0 14px;border-radius:99px;color:var(--soft);font-weight:600}.dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.main{padding:24px 40px 0 8px}.bar{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.ib{width:44px;height:44px;border-radius:99px;display:grid;place-items:center;color:var(--soft)}.bar h1{font:800 26px Nunito}
+.search{margin-left:auto;display:flex;align-items:center;gap:10px;width:320px;height:46px;border-radius:99px;background:#fff;border:1.5px solid var(--fb);padding:0 16px;color:var(--muted)}
+.btn{display:flex;align-items:center;gap:8px;height:46px;padding:0 20px 0 16px;border-radius:99px;background:var(--action);color:#fff;font:800 15px Nunito}
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:20px}.card{background:#fff;border-radius:24px;box-shadow:var(--sh)}
+.sum{padding:28px 28px 24px;margin-bottom:20px}.sum h2{font:800 30px/1.3 Nunito;text-wrap:balance}.sum h2 b{font-size:52px;letter-spacing:-.01em;white-space:nowrap;line-height:1}.sum p{color:var(--soft);margin-top:4px}
+.trackwrap{position:relative;margin:40px 0 10px}.track{height:16px;border-radius:99px;background:var(--track);overflow:hidden;display:flex}.track i{height:100%}.m{background:var(--ink);width:70%}.o{background:var(--ontop);width:30%}
+.tick{position:absolute;left:70%;top:-8px;bottom:-8px;width:3px;margin-left:-1.5px;background:var(--ink);border-radius:2px;box-shadow:0 0 0 2px #fff}.tl{position:absolute;left:70%;top:-30px;transform:translateX(-50%);font:700 13px Nunito;color:var(--soft)}.lg{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}.lg b{color:var(--ink)}
+.cu{padding:10px 12px 12px}.hd{display:flex;justify-content:space-between;align-items:center;padding:14px 14px 6px}.hd h3{font:800 19px Nunito}.hd a{color:var(--atext);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.r{display:grid;grid-template-columns:54px 1fr auto;align-items:center;gap:14px;padding:11px 14px;min-height:62px}.r+.r{border-top:1px solid var(--hair)}.d{text-align:center;font:800 22px/1 Nunito}.d small{display:block;font:700 11px Nunito;color:var(--muted);margin-top:3px}
+.n b{display:block;font-weight:700}.n span{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}.a{font:800 17px Nunito}
+.side .card{padding:22px 24px;margin-bottom:20px}.side h3{font:800 19px Nunito;margin-bottom:14px}
+.cat{display:grid;grid-template-columns:96px 1fr 76px;align-items:center;gap:12px;padding:7px 0;font-weight:600}.cat .t{height:12px;border-radius:99px;background:var(--track);overflow:hidden}.cat .t i{display:block;height:100%;background:var(--ink);border-radius:99px}.cat .v{text-align:right;font-weight:800}
+.yr{display:flex;align-items:flex-end;gap:8px;height:120px}.yr i{flex:1;background:var(--track);border-radius:8px 8px 4px 4px}.yr i.on{background:var(--ink)}.ym{display:flex;gap:8px;margin-top:8px;color:var(--muted);font-size:12px}.ym span{flex:1;text-align:center}
+</style></head><body>
+<aside class="rail"><div class="brand">SubControl</div>
+<div class="nv on"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>Home</div>
+<div class="nv"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>Contracts</div>
+<div class="nv"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 15v4h16v-4"/></svg>Import</div>
+<div class="nv"><svg viewBox="0 0 24 24"><path d="M20 12a7.5 7.5 0 0 1-11 6.6L4 20l1.4-4.6A7.5 7.5 0 1 1 20 12Z"/></svg>Chat</div>
+<div class="bk">Buckets</div><div class="bi"><i class="dot" style="--c:#0F8B8D"></i>Household</div><div class="bi"><i class="dot" style="--c:#4B5BD6"></i>Business</div><div class="bi"><i class="dot" style="--c:#A23B8C"></i>Car</div>
+<div style="margin-top:auto" class="nv"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Settings</div></aside>
+<main class="main"><div class="bar"><div class="ib"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></div><h1>December 2026</h1><div class="ib"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></div>
+<div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>Search contracts</div><div class="btn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add contract</div></div>
+<div class="grid"><div>
+<section class="card sum"><h2>You'll pay <b class="num">412,30 €</b> in December</h2><p>That's 125,30 € more than usual.</p><div class="trackwrap"><span class="tl">usual</span><div class="track"><i class="m"></i><i class="o"></i></div><span class="tick"></span></div><div class="lg"><span>Usual <b class="num">287,00 €</b></span><span>Yearly and one-off <b class="num">125,30 €</b></span></div></section>
+<section class="card cu"><div class="hd"><h3>Coming up</h3><a href="#">See all 8</a></div>
+<div class="r"><div class="d num">03<small>THU</small></div><div class="n"><b>Netflix</b><span><i class="dot" style="--c:#4B5BD6"></i>Lea · Streaming</span></div><div class="a num">12,99 €</div></div>
+<div class="r"><div class="d num">05<small>SAT</small></div><div class="n"><b>Telekom Internet</b><span><i class="dot" style="--c:#0F8B8D"></i>Alex · Telecom</span></div><div class="a num">44,95 €</div></div>
+<div class="r"><div class="d num">12<small>SAT</small></div><div class="n"><b>Allianz Haftpflicht</b><span><i class="dot" style="--c:#A23B8C"></i>Both · Insurance, yearly</span></div><div class="a num">84,00 €</div></div>
+<div class="r"><div class="d num">15<small>TUE</small></div><div class="n"><b>Hetzner Storage</b><span><i class="dot" style="--c:#0F8B8D"></i>Alex · Hosting</span></div><div class="a num">9,40 €</div></div>
+<div class="r"><div class="d num">21<small>MON</small></div><div class="n"><b>Fitnessstudio</b><span><i class="dot" style="--c:#4B5BD6"></i>Lea · Sport</span></div><div class="a num">29,90 €</div></div></section></div>
+<div class="side"><section class="card"><h3>Where it goes</h3>
+<div class="cat"><span>Insurance</span><div class="t"><i style="width:78%"></i></div><span class="v num">200,40 €</span></div>
+<div class="cat"><span>Telecom</span><div class="t"><i style="width:36%"></i></div><span class="v num">44,95 €</span></div>
+<div class="cat"><span>Sport</span><div class="t"><i style="width:24%"></i></div><span class="v num">29,90 €</span></div>
+<div class="cat"><span>Streaming</span><div class="t"><i style="width:24%"></i></div><span class="v num">30,98 €</span></div>
+<div class="cat"><span>Hosting</span><div class="t"><i style="width:8%"></i></div><span class="v num">9,40 €</span></div></section>
+<section class="card"><h3>The year so far</h3><div class="yr"><i style="height:52%"></i><i style="height:58%"></i><i style="height:49%"></i><i style="height:61%"></i><i style="height:54%"></i><i style="height:57%"></i><i style="height:50%"></i><i style="height:63%"></i><i style="height:55%"></i><i style="height:59%"></i><i style="height:56%"></i><i class="on" style="height:92%"></i></div>
+<div class="ym"><span>J</span><span>F</span><span>M</span><span>A</span><span>M</span><span>J</span><span>J</span><span>A</span><span>S</span><span>O</span><span>N</span><span>D</span></div></section></div></div></main>
+</body></html>

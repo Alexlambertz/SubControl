@@ -1,0 +1,39 @@
+# Wave 2 common brief (read fully before starting)
+
+You are one of SEVEN agents working in PARALLEL in the same working tree on the SubControl UI redesign
+(project root /Users/alexander/Programming/SubControl, frontend in /frontend; React 19, Tailwind v4, lucide-react, react-router 7, react-query).
+Waves 0 (foundation) and 1 (shell) are finished and accepted. You apply ONE screen spec. Other agents edit other files at the same time.
+
+## Read first, in full
+- docs/redesign/README.md, 01-direction.md, 02-design-system.md, 03-ux-model.md, 05-work-packages.md, tokens.css, and YOUR screen in 04-screen-specs.md
+- open docs/redesign/reference/glance-phone.png and glance-desktop.png (visual language: warm ground, white 24px cards, sentence headline, coral = pressable only, identity dots, date column)
+- /Users/alexander/.claude/skills/impeccable/reference/craft-floor.md (verify list + refusals BIND you: no kickers/eyebrows, no hero-metric tile, no nested cards, no icon+heading+text tile grids, no coloured side-stripes, no hard shadows, no gradient text, no emoji/glyph icons (lucide only), modal only when needed)
+- the baseline screenshots of your routes: .impeccable/review/baseline/*.png (the OLD UI) and the current implementation of the files you own
+
+## What already exists (use it, do not rebuild it)
+- Tokens + dark theme in src/index.css (Tailwind utilities from @theme: bg-ground, bg-surface, text-ink, text-ink-soft, text-ink-muted, bg-action, text-action-text, bg-action-soft, border-hairline, border-field-border, rounded-card, rounded-field, shadow-card, bucket colours via var(--color-bucket-N)). A marked LEGACY BRIDGE remaps old Tailwind palette classes (gray-*, blue-*, red-*…) so unmigrated screens look roughly right: in YOUR files use ONLY tokens, never palette classes or raw hex. Both themes must be right (toggle via the profile menu or localStorage 'theme').
+- Primitives in src/components: Button, IconButton, Card, Chip (BucketChip, OwnerChip), Field, Notice, EmptyState, Skeleton, Money (de-DE "412,30 €", tabular), Icon, Sheet (bottom sheet on phone, dialog >=768), Modal, ConfirmDialog (pending/error), SegmentedControl, QueryError, FileDropZone, PageHeader. See the dev page /__design (src/pages/DesignGallery.tsx) for every primitive and state in both themes.
+- Shell (WP1): Layout renders the header, bottom bar/rail, bucket switcher, search, and the global "Add contract" (desktop header button + phone floating pill). Your page must NOT render its own top header, page title, bucket picker or Add-contract button. Instead call `usePageChrome({ title, nav?, actions?, back? })` from src/state/pageChrome.tsx (title = plain string; nav = e.g. month arrows; actions = page-specific buttons). Scope: `useBucketScope()` from src/state/bucketScope.tsx → { bucketId: string | 'all', setBucketId, buckets, bucketColor(id) } is THE bucket selection for scope-aware screens (Home, Contracts, Import). Remove local bucket selects/tabs on those screens and read the scope instead.
+- Add flow: AddContractSheet({ bucketId?, onClose }) and ContractSheet({ bucketId, kind: 'subscription'|'insurance', contractId?, onClose, onSaved }) exist as seams (WP4 implements them for real; today they wrap the old forms). Import and use them as they are; never edit them unless they are yours.
+- Routes are already wired (router.tsx is NOT yours; do not edit it): /contracts → pages/Contracts/ContractsPage.tsx; /settings (layout) → pages/Settings/SettingsLayout.tsx with children ai → AiSettings.tsx, buckets → BucketSettings.tsx, users → UsersSettings.tsx, maintenance → Maintenance.tsx; each file is currently a thin wrapper/shim that its owning package replaces. Old URLs redirect.
+
+## Cross-package contracts (so parallel work stays compatible)
+1. /contracts URL params (WP3 implements, WP2/WP8 link to them): `bucket` (id; also sets scope), `kind` = subscription|insurance|all (default all), `q` (text filter), `month` = YYYY-MM (only contracts due in that month).
+2. Contract form accessible names (WP4 implements; WP3/WP5/WP8 and e2e rely on them): field labels "Name", "Company", "Amount", "Currency", "How often", "Last payment", "Ends", "Owner", "Category"; for insurance additionally "Policy number", "Notes"; create submit button = "Add contract", edit submit = "Save changes", cancel = "Cancel". The entry sheet offers three buttons named "Type it in", "From a document", "From a CSV". The form is inside a role="dialog" labelled by its title ("Add contract" / "Edit contract").
+3. API clients in src/api are NOT yours. Reuse them. If you truly need a new API call, report it instead of editing the client (backend is out of scope).
+4. Existing behaviour and a11y must not regress: focus trap, Escape, dirty-discard guard, aria, error/empty/loading states, destructive confirms with pending/error, partial-failure reporting, bulk actions only on visible selected rows. Restructure and restyle; keep the safety behaviour.
+5. e2e spec ownership: dashboard.spec.ts → WP2; subscriptions.spec.ts → WP3; import.spec.ts → WP5; chat.spec.ts → WP6; buckets.spec.ts → WP7; accessibility.spec.ts is WP1's (do not edit). Edit ONLY the spec you own, and only locators/copy that follow an intended UI change; behaviour assertions stay. If a spec you do not own breaks because of your change, report it. Other specs can fail transiently while other agents are mid-edit: re-run once before concluding anything.
+
+## Files
+Edit ONLY the files in YOUR OWNS list; create files only inside those paths. If you need something outside your paths (a shared component tweak, a token), do NOT edit it: build a small local variant inside your own paths, or report the need. Shared tokens/primitives are frozen for this wave.
+
+## Verify (all must pass; show output)
+From /Users/alexander/Programming/SubControl run `docs/redesign/verify.sh WPn "<your routes>"` (WPn = your package). It runs tsc, eslint on changed files, vitest, e2e, the detector and the light+dark screenshots (390/768/1440) into .impeccable/review/wpn/. It uses ports derived from your WP number, so it does not collide with the other agents.
+Parallel-work caveats: (a) `tsc` may report errors in files owned by OTHER agents who are mid-edit: ignore those, fix every error in your own files, re-run at the end, and list any foreign errors still present in your report; (b) verify.sh lints/detects modified+untracked files in frontend/src including other agents' files, so scope eslint/detector findings to your own files; (c) run `npx eslint <your files>` and `/Users/alexander/.claude/skills/impeccable/scripts/impeccable detect --json <your files>` yourself too.
+Then OPEN your screenshots (light AND dark, phone/tablet/desktop) and compare with the spec and reference images. Fix what you see: overflow, clipping, wrong colours, missing states, double titles, illegible dark mode. Capture states beyond the resting screen where you can (empty, error, sheet open) using small throwaway Playwright scripts kept OUTSIDE the repo (/private/tmp/claude-501/s/732939978003/scratchpad/) if you need them.
+
+## Self-check (answer yes/no + one line each in the report)
+Cover-the-name: still unmistakably this product, not a generic dashboard? · coral only on pressable things? · identity (bucket) colours only as identity, never state? · every applicable state implemented (loading skeleton, empty with action, error with retry, partial, destructive confirm)? · keyboard path works end to end? · no Refusals from craft-floor? · all text >=13px and >=4.5:1 in light and dark? · phone layout usable one-handed, nothing clipped at 320px?
+
+## Report (max 35 lines)
+Checklist done · files changed (only yours) · gate results (each of the 6) · self-check · seams/URL-params/field-names contracts as implemented · anything not done and why · foreign tsc errors still present · things another package must do.

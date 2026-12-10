@@ -50,3 +50,7 @@ frontend/coverage/
 
 # Logs
 *.log
+
+# Redesign tooling output
+.impeccable/review/
+.impeccable/mocks/

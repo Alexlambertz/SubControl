@@ -52,19 +52,22 @@ SubControl/
 │   ├── migrations/   NNNN_*.sql + runner.py (applied at startup)
 │   ├── routers/      One file per resource (auth, buckets, users, subscriptions,
 │   │                 dashboard, import_csv, settings, chat, providers_categories)
+│   ├── mcp_http/     Remote MCP connector (/mcp, OAuth) — see docs/mcp-server.md
 │   ├── services/     logo_fetch.py, dashboard.py, csv_import.py, ai_chat.py
-│   └── tests/        95 tests — conftest.py + test_*.py
-├── mcp_server/       Stdio MCP server (7 tools via HTTP → backend)
+│   └── tests/        conftest.py + test_*.py
+├── mcp_server/       Legacy stdio MCP server (deprecated; use backend/mcp_http)
 ├── frontend/
 │   ├── src/
 │   │   ├── api/      Typed fetch wrappers per resource
 │   │   ├── auth/     AuthContext.tsx (oidc-client-ts)
-│   │   ├── components/  Layout, SortableTable, CurrencyDisplay, etc.
-│   │   ├── pages/    Dashboard, Buckets/, Subscriptions/, Chat, Settings, Users
+│   │   ├── components/  Shell (Layout, Rail, BottomBar, PageHeader) and primitives
+│   │   │                (Button, Card, Field, Sheet, Modal, Money, Toast, …)
+│   │   ├── pages/    Dashboard (Home), Contracts/, Import/, Settings/, Chat
+│   │   ├── state/    theme, bucketScope (global bucket), pageChrome (page header)
 │   │   ├── types/    TypeScript interfaces mirroring Pydantic schemas
 │   │   ├── __tests__/  Vitest unit tests
 │   │   └── e2e/      Playwright E2E specs
-│   ├── vite.config.ts    (proxies /api → :8000; NO test config here)
+│   ├── vite.config.ts    (proxies /api → :8000, or $E2E_BACKEND_PORT; NO test config here)
 │   └── vitest.config.ts  (separate, jsdom environment)
 ├── docs/             Architecture, API, data-model, auth, migrations, etc.
 ├── Dockerfile        Multi-stage: Node build → Python serve
@@ -90,6 +93,13 @@ Toggle production mode: `monkeypatch.setattr(cfg.settings, "dev_mode", False)` �
 
 ### Tailwind v4
 Uses `@import "tailwindcss"` in `src/index.css` and `@tailwindcss/vite` plugin. No `tailwind.config.js`.
+
+### Design system (read DESIGN.md before UI work)
+- Colours are semantic tokens in `src/index.css` (light + dark). Never use Tailwind palette classes or raw hex in components.
+- Coral (`action`) only on things that can be pressed; bucket colours only as identity, never as state.
+- Pages publish their header with `usePageChrome()` and read the bucket from `useBucketScope()`; they never render their own top header.
+- Overlays use `Sheet` / `Modal` / `ConfirmDialog` (both portal to `<body>`); money uses `Money` (de-DE).
+- Specs and reference renders: `docs/redesign/`. Screenshots for review: `CAPTURE_DIR=… CAPTURE_ROUTES="/" npx playwright test visual-capture`.
 
 ### DEV_MODE
 When `true`: dummy admin user injected, all auth bypassed. The `_DEV_USER` id is `"00000000000000000000000000000001"`.
