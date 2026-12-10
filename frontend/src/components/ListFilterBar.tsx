@@ -1,118 +1,81 @@
 /**
- * Collapsible filter panel shared by the Subscriptions and Insurances list
- * pages — a text search plus a caller-supplied set of dropdown filters
- * (Category, Owner, Interval), all combined with AND semantics.
+ * Search field plus a Filters button, with the active filters shown as removable chips.
  */
 
-import { INTERVAL_LABELS } from '../types'
-import { useId, useState } from 'react'
-import { Filter, ChevronDown, ChevronUp, X, Search } from 'lucide-react'
+import { useId } from 'react'
+import { Search, SlidersHorizontal, X } from 'lucide-react'
+import clsx from 'clsx'
+import Button from './Button'
+import { fieldControlClass } from './Field'
+import Icon from './Icon'
 
-export interface FilterSelect {
+export interface FilterChip {
   key: string
   label: string
-  value: string
-  options: string[]
-  onChange: (value: string) => void
+  onRemove: () => void
 }
 
 interface Props {
   search: string
   onSearchChange: (value: string) => void
   searchPlaceholder: string
-  selects: FilterSelect[]
+  onOpenFilters: () => void
+  chips: FilterChip[]
+  className?: string
 }
-
-const SELECT_CLS =
-  'w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none'
 
 export default function ListFilterBar({
   search,
   onSearchChange,
   searchPlaceholder,
-  selects,
+  onOpenFilters,
+  chips,
+  className,
 }: Props) {
-  const [expanded, setExpanded] = useState(false)
-  const baseId = useId()
-  const panelId = `${baseId}-panel`
-
-  const activeCount =
-    (search.trim() ? 1 : 0) + selects.filter((s) => s.value !== '').length
-
-  const clearAll = () => {
-    onSearchChange('')
-    selects.forEach((s) => s.onChange(''))
-  }
-
+  const id = useId()
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setExpanded((v) => !v)}
-        aria-expanded={expanded}
-        aria-controls={panelId}
-        className={`flex items-center gap-2 text-sm px-3 py-2 rounded-lg border transition ${
-          activeCount > 0
-            ? 'bg-blue-50 border-blue-300 text-blue-700'
-            : 'border-gray-200 text-gray-700 hover:bg-gray-50'
-        }`}
-      >
-        <Filter size={15} aria-hidden="true" />
-        Filters
-        {activeCount > 0 && (
-          <span className="bg-blue-600 text-white text-xs w-4.5 h-4.5 min-w-[18px] rounded-full flex items-center justify-center">
-            {activeCount}
-          </span>
-        )}
-        {expanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
-      </button>
-
-      {expanded && (
-        <div id={panelId} className="mt-2 bg-white border border-gray-200 rounded-xl p-3 flex flex-wrap items-end gap-3">
-          <div className="min-w-[180px] flex-1">
-            <label htmlFor={`${baseId}-search`} className="block text-xs font-medium text-gray-500 mb-1">Search</label>
-            <div className="relative">
-              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden="true" />
-              <input
-                id={`${baseId}-search`}
-                type="search"
-                value={search}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder={searchPlaceholder}
-                className={`${SELECT_CLS} pl-8`}
-              />
-            </div>
-          </div>
-
-          {selects.map((s) => (
-            <div key={s.key} className="min-w-[140px]">
-              <label htmlFor={`${baseId}-${s.key}`} className="block text-xs font-medium text-gray-500 mb-1">{s.label}</label>
-              <select
-                id={`${baseId}-${s.key}`}
-                value={s.value}
-                onChange={(e) => s.onChange(e.target.value)}
-                className={SELECT_CLS}
-              >
-                <option value="">All</option>
-                {s.options.map((o) => (
-                  <option key={o} value={o}>{(INTERVAL_LABELS as Record<string, string>)[o] ?? o}</option>
-                ))}
-              </select>
-            </div>
-          ))}
-
-          {activeCount > 0 && (
-            <button
-              type="button"
-              onClick={clearAll}
-              className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 px-2 py-1.5 transition"
-            >
-              <X size={13} aria-hidden="true" />
-              Clear
-            </button>
-          )}
+    <div className={className}>
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <label htmlFor={id} className="sr-only">
+            Filter this list
+          </label>
+          <Icon
+            icon={Search}
+            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-soft"
+          />
+          <input
+            id={id}
+            type="search"
+            value={search}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder={searchPlaceholder}
+            className={clsx(fieldControlClass, 'min-h-12 rounded-full! pl-11 [&::-webkit-search-cancel-button]:grayscale')}
+          />
         </div>
-      )}
+        <Button variant="secondary" onClick={onOpenFilters} aria-haspopup="dialog" className="shrink-0 max-sm:px-4">
+          <Icon icon={SlidersHorizontal} />
+          Filters
+          {chips.length > 0 ? <span className="num">({chips.length})</span> : null}
+        </Button>
+      </div>
+      {chips.length > 0 ? (
+        <ul aria-label="Active filters" className="mt-2 flex flex-wrap gap-2">
+          {chips.map((chip) => (
+            <li key={chip.key} className="max-w-full">
+              <button
+                type="button"
+                onClick={chip.onRemove}
+                aria-label={`Remove filter ${chip.label}`}
+                className="inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-full bg-action-soft pl-4 pr-3 text-caption font-bold text-action-text pointer-coarse:min-h-11"
+              >
+                <span className="truncate">{chip.label}</span>
+                <X size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   )
 }

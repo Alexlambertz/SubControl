@@ -8,10 +8,25 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#863bff" />
+    <meta name="theme-color" content="#FBF1E6" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="SubControl" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('theme');
+          var root = document.documentElement;
+          if (t === 'light' || t === 'dark') {
+            root.setAttribute('data-theme', t);
+            root.style.colorScheme = t;
+          }
+          var dark = t === 'dark' || (t !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#1C1511' : '#FBF1E6');
+        } catch (e) {}
+      })();
+    </script>
     <title>SubControl</title>
   </head>
   <body>

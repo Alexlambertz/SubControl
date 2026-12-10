@@ -1,32 +1,33 @@
 /**
- * Displays a provider's logo image.
- * Falls back to a generic icon when the URL is missing or fails to load.
+ * Company logo tile for a contract row, with the company's initial as fallback
+ * (insurances have no logo, and a fetched URL can fail).
  *
- * The logo is decorative: every caller prints the provider name next to it,
- * so the image has an empty alt text instead of repeating the name.
+ * Decorative: every caller prints the name next to it, so it is hidden from
+ * assistive technology.
  */
 
 import { useState } from 'react'
-import { Building2 } from 'lucide-react'
+import clsx from 'clsx'
 
 interface Props {
-  name: string | null
+  name: string
   imageUrl: string | null
-  size?: number
+  className?: string
 }
 
-export default function ProviderLogo({ imageUrl, size = 32 }: Props) {
+export default function ProviderLogo({ name, imageUrl, className }: Props) {
   // Remember the failing URL rather than a boolean, so a new URL gets a fresh try.
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const tile = clsx('size-6 shrink-0 rounded-[7px] lg:size-9 lg:rounded-[10px]', className)
 
   if (!imageUrl || failedUrl === imageUrl) {
     return (
       <span
         aria-hidden="true"
-        className="inline-flex items-center justify-center rounded-lg bg-gray-100 text-gray-500"
-        style={{ width: size, height: size }}
+        data-logo="initial"
+        className={clsx(tile, 'inline-flex select-none items-center justify-center bg-ground-deep text-caption font-extrabold uppercase text-ink-soft lg:text-body')}
       >
-        <Building2 size={size * 0.6} />
+        {[...name.trim()][0] ?? '?'}
       </span>
     )
   }
@@ -35,10 +36,11 @@ export default function ProviderLogo({ imageUrl, size = 32 }: Props) {
     <img
       src={imageUrl}
       alt=""
-      width={size}
-      height={size}
+      aria-hidden="true"
       loading="lazy"
-      className="rounded-lg object-contain bg-gray-50"
+      referrerPolicy="no-referrer"
+      // Logos are drawn for light backgrounds, so the plate stays white in both themes.
+      className={clsx(tile, 'border border-hairline bg-white object-contain p-0.5 lg:p-1')}
       onError={() => setFailedUrl(imageUrl)}
     />
   )

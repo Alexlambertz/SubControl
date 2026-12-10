@@ -1,67 +1,173 @@
 /**
- * Root layout — Sidebar + TopBar + page content.
- *
- * On mobile the sidebar is an off-canvas drawer toggled by a hamburger
- * button in the TopBar.  On lg+ screens it is always visible.
+ * App shell: Rail (>=1024) or BottomBar (<1024), sticky PageHeader with the global
+ * controls, and the routed page. Pages publish title/nav/actions via usePageChrome.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Outlet } from 'react-router-dom'
-import Sidebar from './Sidebar'
-import TopBar from './TopBar'
+import { useEffect, useRef, useState } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
+import { Plus, Search } from 'lucide-react'
+import clsx from 'clsx'
+import { useBucketScope } from '../state/bucketScope'
+import { PageChromeProvider, usePageChromeValue } from '../state/pageChrome'
+import AddContractSheet from './AddContractSheet'
+import BottomBar from './BottomBar'
+import BucketSwitcher from './BucketSwitcher'
+import Button from './Button'
+import Icon from './Icon'
+import IconButton from './IconButton'
+import PageHeader from './PageHeader'
+import ProfileMenu, { useIsWide } from './ProfileMenu'
+import Rail from './Rail'
+import SearchSheet from './SearchSheet'
+import { ToastProvider } from './Toast'
 
-export default function Layout() {
-  const [sidebarOpen, setSidebarOpen] = useState(false)
-  const openerRef = useRef<HTMLElement | null>(null)
+const ROUTE_TITLES: [string, string][] = [
+  ['/settings/ai', 'AI'],
+  ['/settings/buckets', 'Buckets'],
+  ['/settings/users', 'Users'],
+  ['/settings/maintenance', 'Maintenance'],
+  ['/settings', 'Settings'],
+  ['/contracts', 'Contracts'],
+  ['/import', 'Import'],
+  ['/chat', 'Chat'],
+]
 
-  const toggleSidebar = useCallback(() => {
-    if (!sidebarOpen) openerRef.current = document.activeElement as HTMLElement | null
-    setSidebarOpen((open) => !open)
-  }, [sidebarOpen])
+function routeTitle(pathname: string): string {
+  if (pathname === '/') return 'Home'
+  return ROUTE_TITLES.find(([p]) => pathname === p || pathname.startsWith(`${p}/`))?.[1] ?? 'SubControl'
+}
+
+const SCOPE_ROUTES = ['/', '/contracts', '/import']
+const ADD_ROUTES = ['/', '/contracts']
+
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent)
+
+function Shell() {
+  const { pathname } = useLocation()
+  const chrome = usePageChromeValue()
+  const scope = useBucketScope()
+  const wide = useIsWide()
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
+  const lastPath = useRef(pathname)
+
+  const title = chrome?.title ?? routeTitle(pathname)
+  const scoped = SCOPE_ROUTES.includes(pathname) || pathname.startsWith('/contracts/')
+  const canAdd = ADD_ROUTES.includes(pathname) || pathname.startsWith('/contracts/')
 
   useEffect(() => {
-    if (!sidebarOpen) return
+    document.title = `${title} · SubControl`
+  }, [title])
+
+  useEffect(() => {
+    if (lastPath.current === pathname) return
+    lastPath.current = pathname
+    window.scrollTo(0, 0)
+    document.getElementById('page-title')?.focus({ preventScroll: true })
+  }, [pathname])
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSidebarOpen(false)
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearchOpen(true)
+      }
     }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [sidebarOpen])
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
-  // Return focus to the control that opened the drawer.
-  useEffect(() => {
-    if (sidebarOpen) return
-    const opener = openerRef.current
-    openerRef.current = null
-    if (opener?.isConnected) opener.focus()
-  }, [sidebarOpen])
+  const tools = (
+    <>
+      {/* On phones the bucket switcher needs this room: Search moves into the account menu. */}
+      <IconButton
+        aria-label="Search"
+        onClick={() => setSearchOpen(true)}
+        className={clsx('xl:hidden', scoped && 'max-md:hidden')}
+      >
+        <Icon icon={Search} />
+      </IconButton>
+      <button
+        type="button"
+        aria-label="Search contracts"
+        onClick={() => setSearchOpen(true)}
+        className="hidden min-h-12 w-56 items-center gap-3 rounded-full border-[1.5px] border-field-border bg-surface px-4 text-left text-body text-ink-muted transition-colors hover:bg-ground-deep xl:flex 2xl:w-72"
+      >
+        <Icon icon={Search} />
+        <span className="flex-1">Search contracts</span>
+        <kbd className="font-sans text-caption">{IS_MAC ? '⌘K' : 'Ctrl K'}</kbd>
+      </button>
+      {canAdd ? (
+        <Button onClick={() => setAddOpen(true)} className="max-lg:hidden">
+          <Icon icon={Plus} />
+          Add contract
+        </Button>
+      ) : null}
+      <div className="lg:hidden">
+        <ProfileMenu onSearch={scoped && !wide ? () => setSearchOpen(true) : undefined} />
+      </div>
+    </>
+  )
 
   return (
-    <div className="flex h-dvh bg-gray-50 text-gray-900">
+    <div className="min-h-dvh bg-ground text-ink lg:pl-[264px]">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-blue-700 focus:shadow-lg"
+        className="sr-only rounded-full bg-surface px-5 py-3 text-body font-bold text-action-text shadow-float focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
       >
         Skip to content
       </a>
-
-      {/* Mobile backdrop — closes sidebar on tap */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-20 bg-black/40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-          aria-hidden="true"
+      <Rail />
+      <div className="mx-auto w-full max-w-[672px] px-4 md:max-w-[816px] md:px-6 lg:max-w-[1264px] lg:px-8">
+        <PageHeader
+          title={title}
+          titleNav={chrome?.titleNav}
+          back={chrome?.back}
+          nav={chrome?.nav}
+          actions={chrome?.actions}
+          scope={scoped ? <BucketSwitcher /> : undefined}
+          tools={tools}
         />
-      )}
-
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-
-      <div className="flex flex-col flex-1 overflow-hidden min-w-0">
-        <TopBar menuOpen={sidebarOpen} onMenuToggle={toggleSidebar} />
-        <main id="main" tabIndex={-1} className="flex-1 overflow-auto p-4 md:p-6 outline-none">
+        <main
+          id="main"
+          tabIndex={-1}
+          className={clsx(
+            'pt-2 outline-none! lg:pb-12',
+            canAdd
+              ? 'pb-[calc(env(safe-area-inset-bottom)+9.5rem)]'
+              : 'pb-[calc(env(safe-area-inset-bottom)+6rem)]',
+          )}
+        >
           <Outlet />
         </main>
       </div>
+      <BottomBar />
+      {canAdd ? (
+        <Button
+          onClick={() => setAddOpen(true)}
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] right-4 z-30 shadow-float lg:hidden"
+        >
+          <Icon icon={Plus} />
+          Add contract
+        </Button>
+      ) : null}
+      <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
+      {addOpen ? (
+        <AddContractSheet
+          bucketId={scope.bucketId === 'all' ? undefined : scope.bucketId}
+          onClose={() => setAddOpen(false)}
+        />
+      ) : null}
     </div>
+  )
+}
+
+export default function Layout() {
+  return (
+    <PageChromeProvider>
+      <ToastProvider>
+        <Shell />
+      </ToastProvider>
+    </PageChromeProvider>
   )
 }

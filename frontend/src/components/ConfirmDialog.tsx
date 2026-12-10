@@ -8,6 +8,8 @@
 import { useRef } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import Modal from './Modal'
+import Button from './Button'
+import Icon from './Icon'
 
 interface Props {
   title: string
@@ -44,38 +46,23 @@ export default function ConfirmDialog({
       initialFocusRef={cancelRef}
     >
       <div className="p-6">
-        <div className="flex items-center gap-3 mb-4">
-          {danger && <AlertTriangle className="text-red-600 shrink-0" size={24} aria-hidden="true" />}
-          <p className="text-lg font-semibold text-gray-900">{title}</p>
+        <div className="mb-3 flex items-center gap-3">
+          {danger && <Icon icon={AlertTriangle} size={22} className="shrink-0 text-danger" />}
+          <p className="text-title font-extrabold text-ink">{title}</p>
         </div>
-        <p className="text-sm text-gray-600 mb-6">{message}</p>
+        <p className="mb-6 text-body text-ink-soft">{message}</p>
         {error ? (
-          <p role="alert" className="text-sm text-red-700 mb-4">
+          <p role="alert" className="mb-4 text-body font-bold text-danger">
             {error}
           </p>
         ) : null}
-        <div className="flex gap-3 justify-end">
-          <button
-            ref={cancelRef}
-            type="button"
-            onClick={onCancel}
-            disabled={pending}
-            className="px-4 py-2.5 text-sm rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 transition disabled:opacity-50"
-          >
+        <div className="flex flex-wrap justify-end gap-3">
+          <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={pending}>
             Cancel
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={pending}
-            className={`px-4 py-2.5 text-sm rounded-lg font-medium transition disabled:opacity-60 ${
-              danger
-                ? 'bg-red-600 text-white hover:bg-red-700'
-                : 'bg-blue-600 text-white hover:bg-blue-700'
-            }`}
-          >
+          </Button>
+          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={pending}>
             {pending ? 'Working…' : confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>

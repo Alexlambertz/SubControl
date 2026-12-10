@@ -1,37 +1,40 @@
 /**
- * E2E: CSV import flow.
+ * E2E: CSV import flow at /import?tab=csv.
  *
- * Covers: upload valid CSV → subscriptions imported,
- *         CSV with all-bad rows → error message stays visible.
+ * Covers: stage a valid CSV, import it → the names appear in /contracts,
+ *         CSV with all-bad rows → every failed row stays listed.
  *
  * NOTES:
- * - Selecting a file stages it with a preview; the user then clicks
+ * - Choosing a file stages it with a preview; the user then clicks
  *   "Import N rows".
- * - The panel always stays open and shows the result, including every
- *   failed row; the list behind it refreshes.
+ * - The panel stays open and shows the result, including every failed row.
+ * - The scope is set to "All buckets" so the Bucket select is shown inline.
  */
 
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import path from 'path'
 import fs from 'fs'
 import os from 'os'
 
-const API = 'http://127.0.0.1:8000/api'
+const API = `http://127.0.0.1:${process.env.E2E_BACKEND_PORT ?? 8000}/api`
+
+async function openCsvImport(page: Page, bucketId: string) {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('bucketScope', 'all'))
+  await page.goto('/import?tab=csv')
+  await page.getByRole('combobox', { name: 'Bucket', exact: true }).selectOption(bucketId)
+  await expect(page.getByLabel(/choose a csv file to import/i)).toBeAttached({ timeout: 10000 })
+}
 
 test.describe('CSV Import', () => {
   let bucketId: string
 
-  test.beforeEach(async ({ request, page }) => {
+  test.beforeEach(async ({ request }) => {
     const res = await request.post(`${API}/buckets`, {
       data: { name: `ImportBucket-${Date.now()}` },
     })
     const bucket = await res.json() as { id: string }
     bucketId = bucket.id
-
-    await page.goto(`/buckets/${bucketId}/subscriptions`)
-    await expect(
-      page.getByRole('button', { name: /add subscription/i })
-    ).toBeVisible({ timeout: 10000 })
   })
 
   test.afterEach(async ({ request }) => {
@@ -49,14 +52,14 @@ test.describe('CSV Import', () => {
     fs.writeFileSync(tmpFile, csvContent)
 
     try {
-      // Open the CSV import panel
-      await page.getByRole('button', { name: /import csv/i }).first().click()
-      // Selecting the file starts the upload immediately (no separate Upload button)
+      await openCsvImport(page, bucketId)
+      // Selecting the file stages it with a preview; importing is an explicit step
       await page.setInputFiles('input[type="file"]', tmpFile)
-
-      // The file is staged with a preview; importing is an explicit step
       await page.getByRole('button', { name: /^import 2 rows$/i }).click()
-      // The panel stays open with the result; the list refreshes behind it
+      await expect(page.getByText(/^2 imported$/)).toBeVisible({ timeout: 10000 })
+
+      // The imported names show up on the contracts list for that bucket
+      await page.goto(`/contracts?bucket=${bucketId}`)
       await expect(page.getByText('Adobe CC')).toBeVisible({ timeout: 10000 })
       await expect(page.getByText('GitHub Pro')).toBeVisible()
     } finally {
@@ -76,12 +79,14 @@ test.describe('CSV Import', () => {
     fs.writeFileSync(tmpFile, csvContent)
 
     try {
-      await page.getByRole('button', { name: /import csv/i }).first().click()
+      await openCsvImport(page, bucketId)
       await page.setInputFiles('input[type="file"]', tmpFile)
       await page.getByRole('button', { name: /^import 2 rows$/i }).click()
 
       // Panel stays open and lists every row that was not imported
       await expect(page.getByText(/2 rows not imported/i)).toBeVisible({ timeout: 10000 })
+      await expect(page.getByText('Data row 1')).toBeVisible()
+      await expect(page.getByText('Data row 2')).toBeVisible()
     } finally {
       fs.unlinkSync(tmpFile)
     }

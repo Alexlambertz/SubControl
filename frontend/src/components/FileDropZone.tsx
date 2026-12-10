@@ -7,6 +7,8 @@
 
 import { useId, useState, type ReactNode } from 'react'
 import { Upload } from 'lucide-react'
+import clsx from 'clsx'
+import Icon from './Icon'
 
 interface Props {
   onFiles: (files: File[]) => void
@@ -53,13 +55,16 @@ export default function FileDropZone({
         const files = Array.from(e.dataTransfer.files)
         if (files.length) onFiles(multiple ? files : files.slice(0, 1))
       }}
-      className={`relative flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-8 text-center cursor-pointer transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-600 ${
-        over ? 'border-blue-500 bg-blue-50' : 'border-gray-300 hover:border-gray-400'
-      } ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}
+      className={clsx(
+        'relative flex cursor-pointer flex-col items-center justify-center gap-1 rounded-card border-2 border-dashed px-4 py-8 text-center transition-colors duration-(--duration-press) focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus',
+        over ? 'border-action bg-action-soft' : 'border-field-border hover:bg-ground-deep',
+        disabled && 'cursor-not-allowed opacity-50',
+        className,
+      )}
     >
-      <Upload size={22} className="text-gray-500" aria-hidden="true" />
-      <span className="text-sm font-medium text-gray-700">{label}</span>
-      {hint ? <span className="text-xs text-gray-500">{hint}</span> : null}
+      <Icon icon={Upload} size={22} className="text-ink-soft" />
+      <span className="text-body font-bold text-ink">{label}</span>
+      {hint ? <span className="text-caption text-ink-soft">{hint}</span> : null}
       <input
         id={id}
         type="file"

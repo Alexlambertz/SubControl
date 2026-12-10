@@ -7,29 +7,36 @@
 
 import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, ChevronDown, History as HistoryIcon } from 'lucide-react'
+import { ArrowRight, ChevronRight, ChevronDown, History as HistoryIcon } from 'lucide-react'
 import type { HistoryEntry } from '../types'
 import { INTERVAL_LABELS } from '../types'
+import Icon from './Icon'
 import QueryError from './QueryError'
+import Skeleton from './Skeleton'
 
 interface Props {
   queryKey: unknown[]
   queryFn: () => Promise<HistoryEntry[]>
   fieldLabels: Record<string, string>
+  /** Currency the amounts in the log are shown in. */
+  currency: string
 }
 
 function formatDay(value: string): string {
   const [y, m, d] = value.split('-').map(Number)
   if (!y || !m || !d) return value
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+  return new Date(y, m - 1, d).toLocaleDateString('de-DE', {
     year: 'numeric',
-    month: 'short',
-    day: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
   })
 }
 
-function formatValue(field: string, v: string | null): string {
-  if (v === null || v === '') return '—'
+function formatValue(field: string, v: string | null, currency: string): string {
+  if (v === null || v === '') return 'empty'
+  if (field === 'amount' && Number.isFinite(Number(v))) {
+    return new Intl.NumberFormat('de-DE', { style: 'currency', currency }).format(Number(v))
+  }
   if (field === 'recurring_interval') {
     return (INTERVAL_LABELS as Record<string, string>)[v] ?? v
   }
@@ -43,16 +50,16 @@ function formatDate(value: string): string {
   const iso = value.includes('T') ? value : `${value.replace(' ', 'T')}Z`
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return value
-  return d.toLocaleString(undefined, {
+  return d.toLocaleString('de-DE', {
     year: 'numeric',
-    month: 'short',
-    day: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
   })
 }
 
-export default function ChangeHistory({ queryKey, queryFn, fieldLabels }: Props) {
+export default function ChangeHistory({ queryKey, queryFn, fieldLabels, currency }: Props) {
   const [expanded, setExpanded] = useState(false)
   const regionId = useId()
 
@@ -63,43 +70,44 @@ export default function ChangeHistory({ queryKey, queryFn, fieldLabels }: Props)
   })
 
   return (
-    <div className="mt-6 pt-5 border-t border-gray-100">
+    <div className="mt-6 border-t border-hairline pt-3">
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
         aria-expanded={expanded}
         aria-controls={regionId}
-        className="flex items-center gap-1.5 text-xs text-gray-600 hover:text-gray-800 transition py-1"
+        className="-ml-3 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-body font-bold text-action-text hover:bg-action-soft"
       >
-        {expanded ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
-        <HistoryIcon size={13} aria-hidden="true" />
+        <Icon icon={HistoryIcon} />
         History
+        <Icon icon={expanded ? ChevronDown : ChevronRight} />
       </button>
 
       <div id={regionId} className="mt-2" hidden={!expanded}>
         {expanded &&
           (isLoading ? (
-            <p role="status" className="text-xs text-gray-500">Loading…</p>
+            <div role="status" className="space-y-2">
+              <span className="sr-only">Loading history…</span>
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-4 w-1/2" />
+            </div>
           ) : isError ? (
-            <QueryError what="history" onRetry={() => refetch()} className="text-xs" />
+            <QueryError what="history" onRetry={() => refetch()} />
           ) : entries.length === 0 ? (
-            <p className="text-xs text-gray-500">No changes recorded yet.</p>
+            <p className="text-body text-ink-muted">No changes recorded yet.</p>
           ) : (
-            <ul className="divide-y divide-gray-100 border border-gray-100 rounded-lg overflow-hidden">
+            <ul className="divide-y divide-hairline">
               {entries.map((entry) => (
-                <li key={entry.id} className="px-3 py-2 text-xs">
-                  <p className="text-gray-600">
-                    <span className="font-medium text-gray-700">
-                      {fieldLabels[entry.field] ?? entry.field}
-                    </span>
+                <li key={entry.id} className="py-2.5">
+                  <p className="text-body break-words text-ink">
+                    <span className="font-bold">{fieldLabels[entry.field] ?? entry.field.replace(/_/g, ' ')}</span>
                     {': '}
-                    <span className="text-gray-500">{formatValue(entry.field, entry.old_value)}</span>
-                    {' → '}
-                    <span className="font-medium text-gray-800">
-                      {formatValue(entry.field, entry.new_value)}
-                    </span>
+                    <span className="text-ink-muted">{formatValue(entry.field, entry.old_value, currency)}</span>
+                    <Icon icon={ArrowRight} className="mx-1 inline align-text-bottom text-ink-muted" />
+                    <span className="sr-only"> changed to </span>
+                    <span className="font-bold">{formatValue(entry.field, entry.new_value, currency)}</span>
                   </p>
-                  <p className="text-gray-500 mt-0.5">
+                  <p className="num mt-0.5 text-caption text-ink-muted">
                     {entry.changed_by_username} · {formatDate(entry.changed_at)}
                   </p>
                 </li>

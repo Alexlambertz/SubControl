@@ -1,5 +1,7 @@
 /** One segmented control (replaces three ad-hoc variants). Buttons use aria-pressed. */
 
+import clsx from 'clsx'
+
 interface Option<T extends string> {
   value: T
   label: string
@@ -19,13 +21,13 @@ export default function SegmentedControl<T extends string>({
   options,
   onChange,
   label,
-  className = '',
+  className,
 }: Props<T>) {
   return (
     <div
       role="group"
       aria-label={label}
-      className={`inline-flex rounded-lg bg-gray-100 p-1 ${className}`}
+      className={clsx('inline-flex rounded-full bg-ground-deep p-1', className)}
     >
       {options.map((o) => (
         <button
@@ -33,11 +35,12 @@ export default function SegmentedControl<T extends string>({
           type="button"
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`px-3 py-1.5 text-sm rounded-md font-medium transition ${
+          className={clsx(
+            'min-h-10 rounded-full px-4 text-body font-bold transition-[background-color,color,box-shadow] duration-(--duration-press) ease-out-quart pointer-coarse:min-h-11',
             o.value === value
-              ? 'bg-white text-blue-700 shadow-sm'
-              : 'text-gray-600 hover:text-gray-900'
-          }`}
+              ? 'bg-surface text-ink shadow-card'
+              : 'text-ink-soft hover:text-ink',
+          )}
         >
           {o.label}
         </button>

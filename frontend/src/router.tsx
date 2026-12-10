@@ -5,27 +5,33 @@ import {
   RouterProvider,
   Navigate,
   Outlet,
+  useLocation,
+  useParams,
 } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import Layout from './components/Layout'
-import BucketList from './pages/Buckets/BucketList'
-import SubscriptionList from './pages/Subscriptions/SubscriptionList'
-import InsuranceList from './pages/Insurances/InsuranceList'
+import { contractsLoader } from './pages/Contracts/contractsLoader'
+import SettingsIndex from './pages/Settings/SettingsIndex'
 import Chat from './pages/Chat'
 import Search from './pages/Search'
 import AuthCallback from './pages/AuthCallback'
 
-// Lazy-loaded: Dashboard pulls in recharts, and Users/Settings/Import are
-// only needed once navigated to — keeping them out of the initial bundle.
+// Lazy-loaded so each screen's code is fetched only when it is first visited.
 const Dashboard = lazy(() => import('./pages/Dashboard'))
-const UserList = lazy(() => import('./pages/Users/UserList'))
-const Settings = lazy(() => import('./pages/Settings'))
+const NotFound = lazy(() => import('./pages/NotFound'))
+const ContractsPage = lazy(() => import('./pages/Contracts/ContractsPage'))
+const SettingsLayout = lazy(() => import('./pages/Settings/SettingsLayout'))
+const AiSettings = lazy(() => import('./pages/Settings/AiSettings'))
+const BucketSettings = lazy(() => import('./pages/Settings/BucketSettings'))
+const UsersSettings = lazy(() => import('./pages/Settings/UsersSettings'))
+const Maintenance = lazy(() => import('./pages/Settings/Maintenance'))
 const ImportHub = lazy(() => import('./pages/Import/ImportHub'))
+const DesignGallery = import.meta.env.DEV ? lazy(() => import('./pages/DesignGallery')) : null
 
 function PageFallback() {
   return (
     <div role="status" className="flex items-center justify-center py-24">
-      <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+      <div className="size-8 animate-spin rounded-full border-2 border-ink-soft border-t-transparent" aria-hidden="true" />
       <span className="sr-only">Loading…</span>
     </div>
   )
@@ -46,10 +52,10 @@ function RequireAuth() {
 
   if (isLoading) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-gray-50">
+      <div className="flex h-dvh items-center justify-center bg-ground">
         <div role="status" className="text-center">
-          <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" aria-hidden="true" />
-          <p className="text-sm text-gray-500">Loading…</p>
+          <div className="mx-auto mb-3 size-8 animate-spin rounded-full border-2 border-ink-soft border-t-transparent" aria-hidden="true" />
+          <p className="text-body text-ink-muted">Loading…</p>
         </div>
       </div>
     )
@@ -73,6 +79,22 @@ function RequireAdmin() {
 }
 
 // ---------------------------------------------------------------------------
+// Old bucket routes (redirect to the unified Contracts page)
+// ---------------------------------------------------------------------------
+
+function BucketRedirect({ kind }: { kind: 'subscription' | 'insurance' }) {
+  const { bucketId } = useParams<{ bucketId: string }>()
+  const location = useLocation()
+  return (
+    <Navigate
+      to={`/contracts?bucket=${encodeURIComponent(bucketId ?? '')}&kind=${kind}`}
+      replace
+      state={location.state}
+    />
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
 
@@ -87,35 +109,41 @@ const router = createBrowserRouter([
   {
     element: <RequireAuth />,
     children: [
+      ...(DesignGallery ? [{ path: '/__design', element: lazyPage(<DesignGallery />) }] : []),
       {
         path: '/',
         element: <Layout />,
         children: [
           { index: true, element: lazyPage(<Dashboard />) },
-          { path: 'buckets', element: <BucketList /> },
-          {
-            path: 'buckets/:bucketId/subscriptions',
-            element: <SubscriptionList />,
-          },
-          {
-            path: 'buckets/:bucketId/insurances',
-            element: <InsuranceList />,
-          },
-          {
-            path: 'subscriptions',
-            element: <Navigate to="/buckets" replace />,
-          },
+          { path: 'contracts/*', loader: contractsLoader, element: lazyPage(<ContractsPage />) },
+          { path: 'buckets', element: <Navigate to="/settings/buckets" replace /> },
+          { path: 'buckets/:bucketId/subscriptions', element: <BucketRedirect kind="subscription" /> },
+          { path: 'buckets/:bucketId/insurances', element: <BucketRedirect kind="insurance" /> },
+          { path: 'subscriptions', element: <Navigate to="/settings/buckets" replace /> },
           { path: 'search', element: <Search /> },
           { path: 'chat', element: <Chat /> },
           { path: 'import', element: lazyPage(<ImportHub />) },
-          // Admin-only routes
           {
-            element: <RequireAdmin />,
+            path: 'settings',
+            element: lazyPage(<SettingsLayout />),
             children: [
-              { path: 'users', element: lazyPage(<UserList />) },
-              { path: 'settings', element: lazyPage(<Settings />) },
+              { index: true, element: <SettingsIndex /> },
+              { path: 'buckets', element: lazyPage(<BucketSettings />) },
+              // Admin-only sections
+              {
+                element: <RequireAdmin />,
+                children: [
+                  { path: 'ai', element: lazyPage(<AiSettings />) },
+                  { path: 'users', element: lazyPage(<UsersSettings />) },
+                  { path: 'maintenance', element: lazyPage(<Maintenance />) },
+                ],
+              },
             ],
           },
+          // Anything else
+          { path: '*', element: lazyPage(<NotFound />) },
+          // Admin-only legacy path
+          { element: <RequireAdmin />, children: [{ path: 'users', element: <Navigate to="/settings/users" replace /> }] },
         ],
       },
     ],

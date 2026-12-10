@@ -1,6 +1,6 @@
 /**
  * Segmented DD / MM / YYYY date input with auto-advance and clear.
- * Shared between SubscriptionForm, InsuranceForm and AiDocumentImportPanel.
+ * Shared between ContractForm, BulkEditModal and AiDocumentImportPanel.
  *
  * `value` is the source of truth. While the user types, a partial entry is
  * kept locally and the parent value is left untouched; the parent is only
@@ -9,7 +9,10 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { AlertCircle, X } from 'lucide-react'
+import clsx from 'clsx'
+import Icon from './Icon'
+import IconButton from './IconButton'
 
 interface DateFieldProps {
   label: ReactNode
@@ -66,7 +69,7 @@ function toIso(p: Parts): string | null {
 }
 
 const SEG =
-  'min-w-0 text-center border-0 outline-none bg-transparent text-sm text-gray-900 placeholder-gray-500 focus:text-blue-600'
+  'h-11 min-w-0 rounded-lg border-0 bg-transparent text-center text-body font-medium tabular-nums text-ink outline-none! placeholder:text-ink-muted focus:bg-ground-deep'
 
 export default function DateField({
   label,
@@ -119,108 +122,100 @@ export default function DateField({
 
   return (
     <div className="min-w-0">
-      <span id={labelId} className="block text-sm font-medium text-gray-700 mb-1">
+      <span id={labelId} className="mb-1.5 block text-caption font-bold text-ink">
         {label}
       </span>
       <div
         role="group"
         aria-labelledby={labelId}
         aria-describedby={describedBy}
-        className="flex items-center gap-1.5"
+        className={clsx(
+          'flex min-h-12 min-w-0 items-center gap-1 rounded-field border-[1.5px] bg-surface pl-2 pr-0.5',
+          'focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus',
+          valid ? 'border-field-border' : 'border-danger',
+        )}
       >
-        <div
-          className={`flex-1 min-w-0 flex items-center gap-1 border rounded-lg px-2 py-2 bg-white focus-within:ring-2 focus-within:ring-blue-500 ${
-            valid ? 'border-gray-200' : 'border-red-500'
-          }`}
-        >
-          <input
-            id={`${baseId}-day`}
-            ref={dayRef}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={2}
-            placeholder="DD"
-            aria-label="Day"
-            aria-invalid={!valid || undefined}
-            value={parts.dd}
-            className={`${SEG} w-8`}
-            onChange={(e) => {
-              const dd = e.target.value.replace(/\D/g, '').slice(0, 2)
-              update({ ...parts, dd })
-              if (dd.length === 2) monthRef.current?.focus()
-            }}
-          />
-          <span aria-hidden="true" className="text-gray-500 select-none">.</span>
-          <input
-            id={`${baseId}-month`}
-            ref={monthRef}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={2}
-            placeholder="MM"
-            aria-label="Month"
-            value={parts.mm}
-            className={`${SEG} w-8`}
-            onChange={(e) => {
-              const mm = e.target.value.replace(/\D/g, '').slice(0, 2)
-              update({ ...parts, mm })
-              if (mm.length === 2) yearRef.current?.focus()
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Backspace' && parts.mm === '' && e.currentTarget.selectionStart === 0) {
-                e.preventDefault()
-                dayRef.current?.focus()
-              }
-            }}
-          />
-          <span aria-hidden="true" className="text-gray-500 select-none">.</span>
-          <input
-            id={`${baseId}-year`}
-            ref={yearRef}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={4}
-            placeholder="YYYY"
-            aria-label="Year"
-            value={parts.yyyy}
-            className={`${SEG} w-12`}
-            onChange={(e) => {
-              const yyyy = e.target.value.replace(/\D/g, '').slice(0, 4)
-              update({ ...parts, yyyy })
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Backspace' && parts.yyyy === '' && e.currentTarget.selectionStart === 0) {
-                e.preventDefault()
-                monthRef.current?.focus()
-              }
-            }}
-          />
-        </div>
+        <input
+          id={`${baseId}-day`}
+          ref={dayRef}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={2}
+          placeholder="DD"
+          aria-label="Day"
+          aria-invalid={!valid || undefined}
+          value={parts.dd}
+          className={`${SEG} w-8 pointer-coarse:w-11`}
+          onChange={(e) => {
+            const dd = e.target.value.replace(/\D/g, '').slice(0, 2)
+            update({ ...parts, dd })
+            if (dd.length === 2) monthRef.current?.focus()
+          }}
+        />
+        <span aria-hidden="true" className="select-none text-ink-muted">.</span>
+        <input
+          id={`${baseId}-month`}
+          ref={monthRef}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={2}
+          placeholder="MM"
+          aria-label="Month"
+          value={parts.mm}
+          className={`${SEG} w-8 pointer-coarse:w-11`}
+          onChange={(e) => {
+            const mm = e.target.value.replace(/\D/g, '').slice(0, 2)
+            update({ ...parts, mm })
+            if (mm.length === 2) yearRef.current?.focus()
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Backspace' && parts.mm === '' && e.currentTarget.selectionStart === 0) {
+              e.preventDefault()
+              dayRef.current?.focus()
+            }
+          }}
+        />
+        <span aria-hidden="true" className="select-none text-ink-muted">.</span>
+        <input
+          id={`${baseId}-year`}
+          ref={yearRef}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={4}
+          placeholder="YYYY"
+          aria-label="Year"
+          value={parts.yyyy}
+          className={`${SEG} w-12`}
+          onChange={(e) => {
+            const yyyy = e.target.value.replace(/\D/g, '').slice(0, 4)
+            update({ ...parts, yyyy })
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Backspace' && parts.yyyy === '' && e.currentTarget.selectionStart === 0) {
+              e.preventDefault()
+              monthRef.current?.focus()
+            }
+          }}
+        />
 
         {hasEntry ? (
-          <button
-            type="button"
-            onClick={() => update(EMPTY)}
-            aria-label="Clear date"
-            className="shrink-0 p-2.5 -mr-1 text-gray-500 hover:text-red-600 rounded-lg hover:bg-red-50 transition"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        ) : (
-          <span aria-hidden="true" className="shrink-0 w-9" />
-        )}
+          <IconButton onClick={() => update(EMPTY)} aria-label="Clear date" className="ml-auto">
+            <Icon icon={X} />
+          </IconButton>
+        ) : null}
       </div>
       {hint ? (
-        <p id={hintId} className="mt-1 text-xs text-gray-500">
+        <p id={hintId} className="mt-1.5 text-caption text-ink-soft">
           {hint}
         </p>
       ) : null}
       {!valid ? (
-        <p id={errorId} className="mt-1 text-xs text-red-700">
-          Enter a valid date as DD.MM.YYYY.
+        <p id={errorId} className="mt-1.5 flex items-start gap-1.5 text-caption font-bold text-danger">
+          <Icon icon={AlertCircle} className="mt-px shrink-0" />
+          <span>Enter a valid date as DD.MM.YYYY.</span>
         </p>
       ) : null}
     </div>

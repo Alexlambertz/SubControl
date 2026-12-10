@@ -34,4 +34,49 @@ describe('renderMarkdown', () => {
     expect(c.querySelectorAll('li')).toHaveLength(2)
     expect(c.querySelector('code')?.textContent).toBe('x')
   })
+
+  it('allows mailto links', () => {
+    const a = html('[mail](mailto:someone@example.com)').querySelector('a')
+    expect(a?.getAttribute('href')).toBe('mailto:someone@example.com')
+  })
+
+  it('keeps unsafe links as plain text inside list items and headings too', () => {
+    const list = html('- [bad](javascript:alert(1))\n- ok')
+    expect(list.querySelector('a')).toBeNull()
+    expect(list.querySelectorAll('li')[0].textContent).toBe('[bad](javascript:alert(1))')
+
+    const heading = html('## [bad](data:text/html,hi)')
+    expect(heading.querySelector('a')).toBeNull()
+    expect(heading.textContent).toContain('[bad](data:text/html,hi)')
+  })
+
+  it('renders bold and inline code inside paragraphs', () => {
+    const c = html('Pay **12,99 €** for `Netflix`')
+    expect(c.querySelector('strong')?.textContent).toBe('12,99 €')
+    expect(c.querySelector('code')?.textContent).toBe('Netflix')
+  })
+
+  it('keeps fenced code literal, without parsing markdown inside', () => {
+    const c = html('```\n**not bold** [x](https://example.com)\n```')
+    expect(c.querySelector('pre code')?.textContent).toBe('**not bold** [x](https://example.com)')
+    expect(c.querySelector('strong')).toBeNull()
+    expect(c.querySelector('a')).toBeNull()
+  })
+
+  it('renders ordered lists and headings', () => {
+    const c = html('1. first\n2. second\n\n## Summary')
+    expect(c.querySelector('ol')?.querySelectorAll('li')).toHaveLength(2)
+    expect(c.textContent).toContain('Summary')
+    expect(c.querySelector('h1, h2, h3')).toBeNull()
+  })
+
+  it('leaves unmatched emphasis markers as text', () => {
+    expect(html('a **b').textContent).toBe('a **b')
+  })
+
+  it('does not render table syntax as a table', () => {
+    const c = html('| a | b |\n| - | - |')
+    expect(c.querySelector('table')).toBeNull()
+    expect(c.textContent).toContain('| a | b |')
+  })
 })

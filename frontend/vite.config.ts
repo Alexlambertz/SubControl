@@ -9,7 +9,7 @@ export default defineConfig({
     proxy: {
       // Forward /api requests to the FastAPI backend in development
       '/api': {
-        target: 'http://localhost:8000',
+        target: `http://localhost:${process.env.E2E_BACKEND_PORT ?? 8000}`,
         changeOrigin: true,
       },
     },

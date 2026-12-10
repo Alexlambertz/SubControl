@@ -23,10 +23,13 @@ test.describe('AI Chat', () => {
     await page.waitForLoadState('networkidle')
   })
 
-  test('chat page loads with empty-state prompt text', async ({ page }) => {
+  test('chat page loads with empty-state prompt text and suggested prompts', async ({ page }) => {
     await expect(
-      page.getByText(/ask me about your subscriptions/i)
+      page.getByText(/ask about your contracts/i)
     ).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('button', { name: "What's due this month?" })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Which contracts end soon?' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add Netflix, 12,99 € monthly' })).toBeVisible()
   })
 
   test('user message appears in the thread after sending', async ({ page }) => {
@@ -57,9 +60,9 @@ test.describe('AI Chat', () => {
     await page.getByRole('button', { name: /send/i }).click()
 
     // Wait for the assistant bubble to appear and finish streaming.
-    // Assistant bubbles have rounded-tl-sm (user bubbles have rounded-tr-sm),
+    // Assistant bubbles carry data-role="assistant" (user bubbles: "user"),
     // so this selector never matches the outgoing "Hello" message.
-    const assistantBubble = page.locator('.rounded-tl-sm')
+    const assistantBubble = page.locator('[data-role="assistant"]')
     await expect(assistantBubble).toBeVisible({ timeout: 20000 })
     // Ensure the loading placeholder '…' has been replaced by real content
     await expect(assistantBubble).not.toHaveText('…', { timeout: 20000 })

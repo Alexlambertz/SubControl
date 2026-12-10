@@ -1,11 +1,11 @@
 /**
  * AI Chat page — streaming chat interface with subscription and insurance context.
  *
- * Conversations are persisted server-side per user. The right-hand sidebar
- * lists recent conversations so they can be reopened; on small screens the
- * same list opens in a History dialog. "New chat" starts a fresh one. The
- * in-flight `history` sent with each message is still built from local
- * `messages` state (unchanged), independent of server persistence.
+ * Conversations are persisted server-side per user. On desktop the conversation
+ * list stays beside the thread; on phone and tablet it opens as a History sheet.
+ * "New chat" lives in the shell header (usePageChrome). The in-flight `history`
+ * sent with each message is built from local `messages` state, independent of
+ * server persistence.
  */
 
 import { useState, useRef, useEffect, type ReactNode } from 'react'
@@ -15,8 +15,6 @@ import { formatDistanceToNowStrict } from 'date-fns'
 import {
   Send,
   Square,
-  Bot,
-  User,
   Trash2,
   Paperclip,
   X,
@@ -28,8 +26,15 @@ import {
 } from 'lucide-react'
 import { sendChatMessage, chatConversationsApi } from '../api/chat'
 import ConfirmDialog from '../components/ConfirmDialog'
-import Modal from '../components/Modal'
+import EmptyState from '../components/EmptyState'
+import Button from '../components/Button'
+import Icon from '../components/Icon'
+import IconButton from '../components/IconButton'
+import Notice from '../components/Notice'
 import QueryError from '../components/QueryError'
+import Sheet from '../components/Sheet'
+import Skeleton from '../components/Skeleton'
+import { usePageChrome } from '../state/pageChrome'
 import { renderMarkdown } from '../utils/markdown'
 import type { ChatMessage, ChatConversationSummary } from '../types'
 
@@ -43,6 +48,12 @@ function parseSqliteDate(value: string): Date {
 interface DisplayMessage extends ChatMessage {
   error?: 'request' | 'load'
 }
+
+const SUGGESTED_PROMPTS = [
+  "What's due this month?",
+  'Which contracts end soon?',
+  'Add Netflix, 12,99 € monthly',
+]
 
 export default function Chat() {
   const qc = useQueryClient()
@@ -71,6 +82,24 @@ export default function Chat() {
   })
   const conversations = conversationsQuery.data ?? []
 
+  /** Switching conversation or starting a new chat: abort and detach, so the old request cannot touch the new thread. */
+  const detachStream = () => {
+    abortRef.current?.abort()
+    abortRef.current = null
+  }
+
+  const startNewChat = () => {
+    detachStream()
+    loadSeqRef.current += 1
+    setActiveConversationId(null)
+    setMessages([])
+    setConversationLoading(false)
+    setLoading(false)
+    setInput('')
+    setAttachedFile(null)
+    setAttachError(null)
+  }
+
   const deleteMut = useMutation({
     mutationFn: (id: string) => chatConversationsApi.delete(id),
     onSuccess: (_data, id) => {
@@ -79,6 +108,38 @@ export default function Chat() {
       if (id === activeConversationId) startNewChat()
     },
   })
+
+  const hasMessages = messages.length > 0
+
+  // Header actions are published to the shell. Their callbacks only use stable
+  // setters and refs, so re-publishing on hasMessages/loading changes is enough.
+  usePageChrome(
+    {
+      title: 'Chat',
+      actions: (
+        <>
+          {/* Phone: icon only, so the page title keeps room in the header. */}
+          <IconButton aria-label="New chat" title="New chat" onClick={() => startNewChat()} className="md:hidden">
+            <Icon icon={Plus} />
+          </IconButton>
+          <Button variant="ghost" size="sm" className="max-md:hidden" onClick={() => startNewChat()}>
+            <Icon icon={Plus} />
+            New chat
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="max-[359px]:w-11 max-[359px]:px-0 md:hidden"
+            onClick={() => setHistoryOpen(true)}
+          >
+            <Icon icon={History} />
+            <span className="max-[359px]:sr-only">History</span>
+          </Button>
+        </>
+      ),
+    },
+    [hasMessages, loading],
+  )
 
   // Auto-resize textarea to fit content (min 1 row, max 240px)
   useEffect(() => {
@@ -107,13 +168,14 @@ export default function Chat() {
     reader.readAsText(file)
   }
 
+  /** Stop button: abort, but keep the ref so send()'s catch/finally clean up the thread. */
   const cancelStream = () => {
     abortRef.current?.abort()
-    abortRef.current = null
   }
 
-  const send = async () => {
-    const text = input.trim()
+  /** Sends the typed input, or `override` when a suggested prompt was chosen. */
+  const send = async (override?: string) => {
+    const text = (override ?? input).trim()
     if ((!text && !attachedFile) || loading) return
 
     // Capture completed history before mutating state
@@ -195,21 +257,9 @@ export default function Chat() {
     }
   }
 
-  const startNewChat = () => {
-    cancelStream()
-    loadSeqRef.current += 1
-    setActiveConversationId(null)
-    setMessages([])
-    setConversationLoading(false)
-    setLoading(false)
-    setInput('')
-    setAttachedFile(null)
-    setAttachError(null)
-  }
-
   const openConversation = async (id: string) => {
     if (id === activeConversationId) return
-    cancelStream()
+    detachStream()
     const seq = ++loadSeqRef.current
     setLoading(false)
     setInput('')
@@ -238,11 +288,15 @@ export default function Chat() {
   const conversationsList = conversationsQuery.isError ? (
     <QueryError what="conversations" onRetry={() => conversationsQuery.refetch()} />
   ) : conversationsQuery.isPending ? (
-    <p role="status" className="text-xs text-gray-500 text-center py-8">
-      Loading…
-    </p>
+    <div className="space-y-2 px-3 py-2">
+      <p role="status" className="sr-only">
+        Loading conversations…
+      </p>
+      <Skeleton className="h-11 w-full" />
+      <Skeleton className="h-11 w-full" />
+    </div>
   ) : conversations.length === 0 ? (
-    <p className="text-xs text-gray-500 text-center py-8">No conversations yet.</p>
+    <p className="px-3 py-8 text-center text-body text-ink-muted">No conversations yet.</p>
   ) : (
     <ul className="space-y-1">
       {conversations.map((c) => {
@@ -250,8 +304,8 @@ export default function Chat() {
         return (
           <li
             key={c.id}
-            className={`group flex items-start gap-1 rounded-lg transition ${
-              active ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100'
+            className={`group flex items-start gap-1 rounded-field transition-colors ${
+              active ? 'bg-action-soft text-action-text' : 'text-ink-soft hover:bg-ground-deep'
             }`}
           >
             <button
@@ -261,185 +315,162 @@ export default function Chat() {
                 void openConversation(c.id)
               }}
               aria-current={active ? 'true' : undefined}
-              className="flex min-w-0 flex-1 items-start gap-2 rounded-lg px-3 py-2 text-left"
+              className="flex min-w-0 flex-1 items-start gap-2 rounded-field px-3 py-2.5 text-left"
             >
-              <MessageSquare size={14} className="shrink-0 mt-0.5 opacity-60" aria-hidden="true" />
+              <MessageSquare size={16} className="mt-0.5 shrink-0 opacity-70" aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                <span className="block text-sm truncate">{c.title}</span>
-                <span className="block text-xs text-gray-500">
+                <span className="block truncate text-body font-bold">{c.title}</span>
+                <span className="block text-caption text-ink-muted">
                   {formatDistanceToNowStrict(parseSqliteDate(c.updated_at), { addSuffix: true })}
                 </span>
               </span>
             </button>
-            <button
-              type="button"
+            <IconButton
               onClick={() => {
                 deleteMut.reset()
                 setDeleteTarget(c)
               }}
               aria-label={`Delete conversation ${c.title}`}
               title="Delete conversation"
-              className="shrink-0 p-2.5 -ml-1 text-gray-500 hover:text-red-600 transition opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100"
+              className="-ml-1 opacity-100 hover:text-danger pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100"
             >
-              <Trash2 size={14} aria-hidden="true" />
-            </button>
+              <Icon icon={Trash2} />
+            </IconButton>
           </li>
         )
       })}
     </ul>
   )
 
-  return (
-    <div className="flex gap-4 h-[calc(100dvh-4rem-2rem)] md:h-[calc(100dvh-4rem-3rem)]">
-      {/* Chat column */}
-      <div className="flex flex-col flex-1 min-w-0 max-w-3xl">
-        {/* Mobile-only toolbar: the history list lives in the sidebar on md+ */}
-        <div className="flex items-center justify-between gap-2 mb-2 md:hidden">
-          <button
-            type="button"
-            onClick={() => setHistoryOpen(true)}
-            className="flex items-center gap-1.5 text-xs text-gray-600 hover:text-blue-600 transition px-2 py-2 rounded-lg hover:bg-blue-50"
-          >
-            <History size={14} aria-hidden="true" />
-            History
-          </button>
-          {messages.length > 0 && (
-            <button
-              type="button"
-              onClick={startNewChat}
-              className="flex items-center gap-1.5 text-xs text-gray-600 hover:text-blue-600 transition px-2 py-2 rounded-lg hover:bg-blue-50"
-            >
-              <Plus size={13} aria-hidden="true" />
-              New chat
-            </button>
-          )}
-        </div>
+  const renderBody = (msg: DisplayMessage, isStreamingPlaceholder: boolean): ReactNode => {
+    if (msg.error === 'request') {
+      return (
+        <p role="alert" className="flex items-start gap-2">
+          <Icon icon={AlertCircle} className="mt-0.5 text-danger" />
+          <span>
+            Couldn’t get a response.{' '}
+            <Link to="/settings" className="font-bold text-action-text underline underline-offset-[3px]">
+              Check your AI settings
+            </Link>
+          </span>
+        </p>
+      )
+    }
+    if (msg.error === 'load') {
+      return (
+        <p role="alert" className="flex items-start gap-2">
+          <Icon icon={AlertCircle} className="mt-0.5 text-danger" />
+          <span>Couldn’t load this conversation.</span>
+        </p>
+      )
+    }
+    if (msg.role === 'user') {
+      return <span className="whitespace-pre-wrap">{msg.content}</span>
+    }
+    if (isStreamingPlaceholder) {
+      return '…'
+    }
+    return <div className="space-y-2">{renderMarkdown(msg.content)}</div>
+  }
 
+  const canSend = Boolean(input.trim() || attachedFile)
+
+  return (
+    <div className="flex h-[calc(100dvh-10.5rem-env(safe-area-inset-bottom))] gap-6 lg:h-[calc(100dvh-8.75rem)]">
+      {/* Chat column: the thread scrolls inside; the input bar stays in view above the bottom bar. */}
+      <section className="flex min-w-0 max-w-3xl flex-1 flex-col" aria-label="Chat">
         {/* Messages */}
         <div
           role="log"
           aria-live="polite"
           aria-busy={loading}
           aria-label="Conversation"
-          className="flex-1 min-h-0 overflow-y-auto space-y-4 pb-4"
+          className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain py-2"
           data-testid="chat-thread"
         >
           {conversationLoading && (
-            <p role="status" className="text-center py-16 text-sm text-gray-500">
-              Loading conversation…
-            </p>
+            <div className="space-y-3 py-4">
+              <p role="status" className="sr-only">
+                Loading conversation…
+              </p>
+              <Skeleton className="ml-auto h-12 w-2/3 rounded-card" />
+              <Skeleton className="h-20 w-4/5 rounded-card" />
+            </div>
           )}
 
           {!conversationLoading && messages.length === 0 && (
-            <div className="text-center py-16 text-gray-500">
-              <Bot size={40} className="mx-auto mb-3 opacity-50" aria-hidden="true" />
-              <p className="text-sm">
-                Ask me about your subscriptions and insurance policies, request
-                analysis, or add new ones by chat.
-              </p>
-            </div>
+            <EmptyState
+              action={
+                <div className="flex w-full max-w-md flex-col gap-2">
+                  {SUGGESTED_PROMPTS.map((prompt) => (
+                    <Button
+                      key={prompt}
+                      variant="secondary"
+                      fullWidth
+                      disabled={loading}
+                      onClick={() => void send(prompt)}
+                    >
+                      {prompt}
+                    </Button>
+                  ))}
+                </div>
+              }
+            >
+              Ask about your contracts, or add one in plain words.
+            </EmptyState>
           )}
 
           {messages.map((msg, i) => {
             const isUser = msg.role === 'user'
             const isStreamingPlaceholder = loading && i === messages.length - 1 && !msg.content
-
-            let body: ReactNode
-            if (msg.error === 'request') {
-              body = (
-                <p role="alert" className="flex items-start gap-2">
-                  <AlertCircle size={16} className="shrink-0 mt-0.5 text-red-700" aria-hidden="true" />
-                  <span>
-                    Failed to get a response.{' '}
-                    <Link to="/settings" className="font-medium text-blue-700 underline">
-                      Check your AI settings
-                    </Link>
-                  </span>
-                </p>
-              )
-            } else if (msg.error === 'load') {
-              body = (
-                <p role="alert" className="flex items-start gap-2">
-                  <AlertCircle size={16} className="shrink-0 mt-0.5 text-red-700" aria-hidden="true" />
-                  <span>Couldn’t load this conversation.</span>
-                </p>
-              )
-            } else if (isUser) {
-              body = <span className="whitespace-pre-wrap">{msg.content}</span>
-            } else if (isStreamingPlaceholder) {
-              body = '…'
-            } else {
-              body = <div className="space-y-2">{renderMarkdown(msg.content)}</div>
-            }
-
             return (
-              <div
-                key={i}
-                className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
-              >
-                {!isUser && (
-                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center shrink-0 mt-1">
-                    <Bot size={16} className="text-blue-600" aria-hidden="true" />
-                  </div>
-                )}
+              <div key={i} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
                 <div
-                  className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm ${
+                  data-role={msg.role}
+                  className={`max-w-[85%] rounded-card px-4 py-3 text-body leading-relaxed md:max-w-[75%] ${
                     isUser
-                      ? 'bg-blue-600 text-white rounded-tr-sm'
-                      : 'bg-white border border-gray-200 text-gray-800 rounded-tl-sm'
+                      ? 'rounded-tr-md bg-ground-deep text-ink'
+                      : 'rounded-tl-md bg-surface text-ink shadow-card'
                   }`}
                 >
-                  {body}
+                  {renderBody(msg, isStreamingPlaceholder)}
                 </div>
-                {isUser && (
-                  <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center shrink-0 mt-1">
-                    <User size={16} className="text-gray-600" aria-hidden="true" />
-                  </div>
-                )}
               </div>
             )
           })}
           <div ref={bottomRef} />
         </div>
 
-        {/* Input */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-3 space-y-2 focus-within:ring-2 focus-within:ring-blue-500">
-          {/* Attached file chip */}
+        {/* Input bar */}
+        <div className="shrink-0 space-y-2 rounded-card bg-surface p-3 shadow-card focus-within:ring-2 focus-within:ring-focus">
           {attachedFile && (
-            <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5 w-fit max-w-full">
-              <FileText size={14} className="text-blue-600 shrink-0" aria-hidden="true" />
-              <span className="text-xs text-blue-700 font-medium truncate max-w-[200px]">
+            <div className="flex w-fit max-w-full items-center gap-1 rounded-full bg-ground-deep py-1 pl-3 pr-1">
+              <Icon icon={FileText} className="shrink-0 text-ink-soft" />
+              <span className="max-w-[200px] truncate text-caption font-bold text-ink">
                 {attachedFile.name}
               </span>
-              <button
-                type="button"
+              <IconButton
                 onClick={() => setAttachedFile(null)}
                 aria-label={`Remove ${attachedFile.name}`}
-                className="p-1 -my-1 text-blue-700 hover:text-blue-900 shrink-0"
+                className="size-11 -my-2"
               >
-                <X size={13} aria-hidden="true" />
-              </button>
+                <Icon icon={X} />
+              </IconButton>
             </div>
           )}
 
-          {attachError && (
-            <p role="alert" className="text-xs text-red-700">
-              {attachError}
-            </p>
-          )}
+          {attachError && <Notice variant="danger">{attachError}</Notice>}
 
           <div className="flex items-end gap-2">
-            {/* Paperclip / file attach */}
-            <button
-              type="button"
+            <IconButton
               onClick={() => fileInputRef.current?.click()}
               disabled={loading}
               aria-label="Attach CSV file"
               title="Attach CSV file"
-              className="p-2.5 text-gray-500 hover:text-blue-600 disabled:opacity-40 transition shrink-0"
+              className="self-end"
             >
-              <Paperclip size={18} aria-hidden="true" />
-            </button>
+              <Icon icon={Paperclip} />
+            </IconButton>
 
             <input
               ref={fileInputRef}
@@ -461,17 +492,17 @@ export default function Chat() {
                 // Enter confirms an IME composition (CJK input); it must not send.
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault()
-                  send()
+                  void send()
                 }
               }}
               aria-label="Message"
               placeholder={
                 attachedFile
                   ? 'Describe what to do with this file, or just press Send…'
-                  : 'Ask about your subscriptions…'
+                  : 'Ask about your contracts…'
               }
               rows={1}
-              className="flex-1 resize-none text-sm outline-none text-gray-800 placeholder:text-gray-500 bg-transparent"
+              className="min-h-11 flex-1 resize-none bg-transparent py-2.5 text-body text-ink outline-none! placeholder:text-ink-muted"
               style={{ maxHeight: '240px', overflowY: 'auto' }}
             />
 
@@ -481,62 +512,53 @@ export default function Chat() {
                 onClick={cancelStream}
                 aria-label="Stop response"
                 title="Stop response"
-                className="p-2.5 bg-gray-800 text-white rounded-xl hover:bg-gray-900 transition shrink-0"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-action text-white transition-[transform,filter] duration-(--duration-press) ease-out-quart hover:brightness-90 active:scale-[0.98]"
               >
-                <Square size={16} fill="currentColor" aria-hidden="true" />
+                <Icon icon={Square} className="fill-current" />
               </button>
             ) : (
               <button
                 type="button"
-                onClick={send}
-                disabled={!input.trim() && !attachedFile}
+                onClick={() => void send()}
+                disabled={!canSend}
                 aria-label="Send"
-                className="p-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-40 transition shrink-0"
+                title="Send"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-action text-white transition-[transform,filter] duration-(--duration-press) ease-out-quart hover:brightness-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
               >
-                <Send size={18} aria-hidden="true" />
+                <Icon icon={Send} />
               </button>
             )}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Recent conversations sidebar */}
-      <div className="hidden md:flex flex-col w-64 shrink-0 border-l border-gray-100 pl-4">
-        <button
-          type="button"
-          onClick={startNewChat}
-          className="flex items-center justify-center gap-1.5 text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl px-3 py-2 mb-3 transition"
-        >
-          <Plus size={15} aria-hidden="true" />
-          New chat
-        </button>
+      {/* Desktop: the conversation list stays beside the thread. */}
+      <aside
+        aria-label="Conversations"
+        className="hidden w-64 shrink-0 flex-col md:flex"
+      >
+        <h2 className="mb-2 px-3 text-body font-bold text-ink-soft">Conversations</h2>
+        <div className="min-h-0 flex-1 overflow-y-auto">{conversationsList}</div>
+      </aside>
 
-        <div className="flex-1 min-h-0 overflow-y-auto">{conversationsList}</div>
-      </div>
-
-      {/* Mobile history dialog. Hidden while a delete confirmation is open so
-          the two dialogs never stack their Escape handling. */}
+      {/* Phone and tablet: history opens as a sheet. Hidden while a delete confirmation is open. */}
       {historyOpen && !deleteTarget && (
-        <Modal
-          title="Chat history"
-          onClose={() => setHistoryOpen(false)}
-          widthClass="max-w-md"
-        >
-          <div className="px-6 pb-6 space-y-3">
-            <button
-              type="button"
+        <Sheet title="Chat history" onClose={() => setHistoryOpen(false)} widthClass="md:max-w-md">
+          <div className="space-y-3">
+            <Button
+              variant="secondary"
+              fullWidth
               onClick={() => {
                 startNewChat()
                 setHistoryOpen(false)
               }}
-              className="flex w-full items-center justify-center gap-1.5 text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl px-3 py-2.5 transition"
             >
-              <Plus size={15} aria-hidden="true" />
+              <Icon icon={Plus} />
               New chat
-            </button>
+            </Button>
             {conversationsList}
           </div>
-        </Modal>
+        </Sheet>
       )}
 
       {deleteTarget && (

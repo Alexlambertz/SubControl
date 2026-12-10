@@ -1,5 +1,5 @@
 /**
- * E2E: Bucket management flows.
+ * E2E: Bucket management flows (Settings > Buckets).
  *
  * Covers: create bucket, rename bucket, delete bucket.
  *
@@ -9,7 +9,7 @@
 
 import { test, expect } from '@playwright/test'
 
-const API = 'http://127.0.0.1:8000/api'
+const API = `http://127.0.0.1:${process.env.E2E_BACKEND_PORT ?? 8000}/api`
 
 test.describe('Bucket management', () => {
   // Track buckets created per test for cleanup
@@ -22,7 +22,7 @@ test.describe('Bucket management', () => {
   })
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/buckets')
+    await page.goto('/settings/buckets')
     // Wait for the create form to confirm the page has loaded
     await expect(page.getByPlaceholder(/bucket name/i)).toBeVisible()
   })
@@ -54,8 +54,11 @@ test.describe('Bucket management', () => {
     await page.reload()
     await expect(page.getByRole('main').getByText(oldName)).toBeVisible()
 
-    // Click the Rename button for this bucket row
-    await page.getByTitle(/rename/i).first().click()
+    // Click the Rename button of this bucket's row (not the first bucket on the page)
+    const row = page.locator('div').filter({ hasText: oldName }).filter({
+      has: page.getByTitle(/rename/i),
+    }).last()
+    await row.getByTitle(/rename/i).click()
     const editInput = page.getByRole('textbox').last()
     await editInput.clear()
     await editInput.fill(newName)

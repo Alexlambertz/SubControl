@@ -21,7 +21,7 @@ export function renderInline(text: string, keyBase: string): ReactNode[] {
               href={m[2]}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-blue-700 underline underline-offset-2 hover:text-blue-800"
+              className="font-bold text-action-text underline underline-offset-[3px] hover:brightness-90"
             >
               {m[1]}
             </a>
@@ -32,7 +32,7 @@ export function renderInline(text: string, keyBase: string): ReactNode[] {
       return part.startsWith('**') ? (
         <strong key={key}>{part.slice(2, -2)}</strong>
       ) : (
-        <code key={key} className="rounded bg-gray-100 px-1 py-0.5 text-[0.85em]">
+        <code key={key} className="rounded bg-ground-deep px-1 py-0.5 text-[0.9em]">
           {part.slice(1, -1)}
         </code>
       )
@@ -87,7 +87,7 @@ export function renderMarkdown(source: string): ReactNode[] {
       if (FENCE_RE.test(line)) {
         const key = nextKey()
         out.push(
-          <pre key={key} className="overflow-x-auto rounded-lg bg-gray-100 p-3 text-xs">
+          <pre key={key} className="overflow-x-auto rounded-field bg-ground-deep p-3 text-caption">
             <code>{fence.join('\n')}</code>
           </pre>,
         )
@@ -143,7 +143,7 @@ export function renderMarkdown(source: string): ReactNode[] {
   if (fence !== null) {
     const key = nextKey()
     out.push(
-      <pre key={key} className="overflow-x-auto rounded-lg bg-gray-100 p-3 text-xs">
+      <pre key={key} className="overflow-x-auto rounded-field bg-ground-deep p-3 text-caption">
         <code>{fence.join('\n')}</code>
       </pre>,
     )

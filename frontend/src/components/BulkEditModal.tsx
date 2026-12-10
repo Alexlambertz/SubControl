@@ -1,14 +1,21 @@
 /**
- * Generic bulk-edit modal: the caller supplies a field config, the user
+ * Generic bulk-edit sheet: the caller supplies a field config, the user
  * checks which field(s) to overwrite and enters one value per checked
  * field, and on submit only the checked fields are sent — applied
  * identically to every record passed in by the caller.
+ *
+ * If onApply throws, the sheet stays open with the reason and offers Retry;
+ * the caller narrows `count` to the records that still need the change.
  */
 
 import { useId, useState } from 'react'
 import { Eraser } from 'lucide-react'
-import Modal from './Modal'
+import clsx from 'clsx'
+import Button from './Button'
 import DateField from './DateField'
+import Field from './Field'
+import Notice from './Notice'
+import Sheet from './Sheet'
 
 export interface BulkEditField {
   key: string
@@ -28,13 +35,12 @@ interface Props {
   count: number
   /** Selected records that are hidden by the current filters and will not change. */
   excludedCount?: number
+  /** Explains why some fields are not offered. */
+  note?: string
   fields: BulkEditField[]
   onApply: (update: Record<string, UpdateValue>) => Promise<void>
   onCancel: () => void
 }
-
-const INPUT_CLS =
-  'w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-gray-50 disabled:text-gray-500'
 
 interface FieldRowProps {
   field: BulkEditField
@@ -55,115 +61,91 @@ function BulkFieldRow({
   onToggleCleared,
   onValueChange,
 }: FieldRowProps) {
-  const inputId = useId()
-  const isNullable = field.nullable !== false
+  const checkboxId = useId()
   const editable = isChecked && !isCleared
-  const placeholder = isCleared ? 'Will be cleared' : isChecked ? undefined : 'Check to edit'
 
-  const clearButton =
-    isChecked && isNullable ? (
-      <ClearButton isCleared={isCleared} label={field.label} onClick={onToggleCleared} />
-    ) : null
-
-  let body
-  if (field.type === 'date') {
-    body = (
-      <>
-        {clearButton && <div className="flex justify-end mb-0.5">{clearButton}</div>}
+  let input = null
+  if (isChecked) {
+    if (field.type === 'date') {
+      input = (
         <fieldset disabled={!editable} className="contents">
           <DateField label={field.label} value={value} onChange={onValueChange} />
         </fieldset>
-      </>
-    )
-  } else {
-    const label = (
-      <div className="flex items-center justify-between gap-2 mb-0.5">
-        <label htmlFor={inputId} className="text-xs font-medium text-gray-500">
-          {field.label}
-        </label>
-        {clearButton}
-      </div>
-    )
-    body =
-      field.type === 'select' ? (
-        <>
-          {label}
-          <select
-            id={inputId}
-            value={value}
-            onChange={(e) => onValueChange(e.target.value)}
-            disabled={!editable}
-            className={INPUT_CLS}
-          >
-            <option value="">—</option>
-            {field.options?.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </>
-      ) : (
-        <>
-          {label}
-          <input
-            id={inputId}
-            type={field.type === 'number' ? 'number' : 'text'}
-            step={field.type === 'number' ? field.step : undefined}
-            min={field.type === 'number' ? field.min : undefined}
-            value={value}
-            onChange={(e) => onValueChange(e.target.value)}
-            disabled={!editable}
-            className={INPUT_CLS}
-            placeholder={placeholder}
-          />
-        </>
       )
+    } else if (field.type === 'select') {
+      input = (
+        <Field
+          as="select"
+          label={field.label}
+          hideLabel
+          value={value}
+          onChange={(e) => onValueChange(e.target.value)}
+          disabled={!editable}
+        >
+          <option value="">Choose…</option>
+          {field.options?.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Field>
+      )
+    } else {
+      input = (
+        <Field
+          label={field.label}
+          hideLabel
+          type={field.type === 'number' ? 'number' : 'text'}
+          step={field.type === 'number' ? field.step : undefined}
+          min={field.type === 'number' ? field.min : undefined}
+          value={value}
+          onChange={(e) => onValueChange(e.target.value)}
+          disabled={!editable}
+          placeholder={isCleared ? 'Will be cleared' : undefined}
+        />
+      )
+    }
   }
 
   return (
-    <div className="flex items-start gap-3">
-      <input
-        type="checkbox"
-        checked={isChecked}
-        onChange={onToggle}
-        aria-label={`Change ${field.label}`}
-        className="mt-1 shrink-0"
-      />
-      <div className="flex-1 min-w-0">{body}</div>
+    <div className="py-1">
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <label htmlFor={checkboxId} className="flex min-h-11 flex-1 items-center gap-3 text-body font-bold text-ink">
+          <input
+            id={checkboxId}
+            type="checkbox"
+            checked={isChecked}
+            onChange={onToggle}
+            aria-label={`Change ${field.label}`}
+            className="size-5 shrink-0"
+          />
+          {field.label}
+        </label>
+        {isChecked && field.nullable !== false ? (
+          <button
+            type="button"
+            onClick={onToggleCleared}
+            aria-pressed={isCleared}
+            aria-label={`Clear ${field.label} on all selected`}
+            className={clsx(
+              'inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-caption font-bold pointer-coarse:min-h-11',
+              isCleared ? 'bg-danger-soft text-danger' : 'text-action-text hover:bg-action-soft',
+            )}
+          >
+            <Eraser size={16} strokeWidth={1.75} aria-hidden="true" />
+            {isCleared ? 'Clearing' : 'Clear'}
+          </button>
+        ) : null}
+      </div>
+      {input ? <div className="pb-1 pl-8">{input}</div> : null}
     </div>
-  )
-}
-
-function ClearButton({
-  isCleared,
-  label,
-  onClick,
-}: {
-  isCleared: boolean
-  label: string
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={isCleared}
-      aria-label={`Clear ${label} on all selected`}
-      title="Clear this field on all selected records"
-      className={`flex items-center gap-1 text-xs px-1.5 py-0.5 rounded transition ${
-        isCleared ? 'bg-red-50 text-red-700' : 'text-gray-600 hover:text-red-700 hover:bg-red-50'
-      }`}
-    >
-      <Eraser size={11} aria-hidden="true" />
-      {isCleared ? 'Clearing' : 'Clear'}
-    </button>
   )
 }
 
 export default function BulkEditModal({
   count,
   excludedCount = 0,
+  note,
   fields,
   onApply,
   onCancel,
@@ -173,6 +155,7 @@ export default function BulkEditModal({
   const [cleared, setCleared] = useState<Set<string>>(new Set())
   const [applying, setApplying] = useState(false)
   const [error, setError] = useState('')
+  const [failed, setFailed] = useState(false)
 
   const toggle = (key: string) => {
     setChecked((prev) => {
@@ -211,11 +194,12 @@ export default function BulkEditModal({
     if (field.type === 'select') {
       return field.options?.find((o) => o.value === raw)?.label ?? raw
     }
+    if (field.type === 'date') return raw.split('-').reverse().join('.')
     return raw
   }
 
-  const checkedFields = fields.filter((f) => checked.has(f.key))
-  const summary = checkedFields
+  const summary = fields
+    .filter((f) => checked.has(f.key))
     .map((f) => `${f.label} to ${displayValue(f)}`)
     .join('; ')
 
@@ -260,78 +244,69 @@ export default function BulkEditModal({
     try {
       await onApply(update)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Bulk update failed')
+      setFailed(true)
+      setError(e instanceof Error ? e.message : 'Couldn’t update the contracts. Try again.')
     } finally {
       setApplying(false)
     }
   }
 
   return (
-    <Modal
+    <Sheet
       title={`Edit ${count} selected`}
       onClose={onCancel}
       dirty={checked.size > 0}
       busy={applying}
-      widthClass="max-w-md"
+      widthClass="md:max-w-md"
     >
-      <div className="px-6 pb-6 pt-2">
-        <p className="text-xs text-gray-500 mb-4">
-          Check a field to overwrite it on all {count} selected records.
-        </p>
+      <p className="mb-3 text-body text-ink-soft">
+        Check a field to overwrite it on all {count} selected contracts.
+      </p>
 
-        {excludedCount > 0 && (
-          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4">
-            {excludedCount} selected {excludedCount === 1 ? 'record is' : 'records are'} hidden by the
-            current filters and will not change.
-          </p>
-        )}
+      {note ? <Notice variant="info" className="mb-3">{note}</Notice> : null}
 
-        <div className="space-y-3">
-          {fields.map((field) => (
-            <BulkFieldRow
-              key={field.key}
-              field={field}
-              isChecked={checked.has(field.key)}
-              isCleared={cleared.has(field.key)}
-              value={values[field.key] ?? ''}
-              onToggle={() => toggle(field.key)}
-              onToggleCleared={() => toggleCleared(field.key)}
-              onValueChange={(v) => setValue(field.key, v)}
-            />
-          ))}
-        </div>
+      {excludedCount > 0 && (
+        <Notice variant="warning" className="mb-3">
+          {excludedCount} selected {excludedCount === 1 ? 'contract is' : 'contracts are'} hidden by the
+          current filters and will not change.
+        </Notice>
+      )}
 
-        {summary && (
-          <p className="text-sm text-gray-700 bg-gray-50 rounded-lg px-3 py-2 mt-5">
-            Sets {summary} on {count} {count === 1 ? 'record' : 'records'}. Existing values are overwritten.
-          </p>
-        )}
-
-        {error && (
-          <p role="alert" className="text-sm text-red-700 mt-4">
-            {error}
-          </p>
-        )}
-
-        <div className="flex justify-end gap-2 mt-6">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={applying}
-            className="px-4 py-2 text-sm rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 transition disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleApply}
-            disabled={applying || checked.size === 0}
-            className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition"
-          >
-            {applying ? 'Applying…' : `Apply to ${count}`}
-          </button>
-        </div>
+      <div className="divide-y divide-hairline">
+        {fields.map((field) => (
+          <BulkFieldRow
+            key={field.key}
+            field={field}
+            isChecked={checked.has(field.key)}
+            isCleared={cleared.has(field.key)}
+            value={values[field.key] ?? ''}
+            onToggle={() => toggle(field.key)}
+            onToggleCleared={() => toggleCleared(field.key)}
+            onValueChange={(v) => setValue(field.key, v)}
+          />
+        ))}
       </div>
-    </Modal>
+
+      {summary && (
+        <p className="mt-4 rounded-field bg-ground-deep px-4 py-3 text-body text-ink">
+          Sets {summary} on {count} {count === 1 ? 'contract' : 'contracts'}. Existing values are overwritten.
+        </p>
+      )}
+
+      {error && (
+        <Notice variant="danger" className="mt-4">
+          {error}
+        </Notice>
+      )}
+
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
+        <Button variant="secondary" onClick={onCancel} disabled={applying}>
+          Cancel
+        </Button>
+        <Button onClick={() => void handleApply()} loading={applying} disabled={checked.size === 0}>
+          {applying ? 'Applying…' : failed ? `Retry ${count}` : `Apply to ${count}`}
+        </Button>
+      </div>
+    </Sheet>
   )
 }

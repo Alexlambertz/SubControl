@@ -1,546 +1,518 @@
 /**
- * Dashboard page — monthly spend summary + yearly real-cost overview.
+ * Home, "the glance": what this month costs, what is coming up, where it goes, and the year.
  */
 
-import { useState, useCallback, useEffect, useRef } from 'react'
-import { useQuery, keepPreviousData } from '@tanstack/react-query'
-import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
-  AreaChart, Area, CartesianGrid, ReferenceLine, useActiveTooltipLabel,
-} from 'recharts'
-import { TrendingUp, Filter, X, CalendarDays, Shield } from 'lucide-react'
-import { dashboardApi } from '../api/dashboard'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import clsx from 'clsx'
 import { bucketsApi } from '../api/buckets'
-import CurrencyDisplay from '../components/CurrencyDisplay'
-import MonthPicker from '../components/MonthPicker'
-import IntervalBadge from '../components/IntervalBadge'
-import SortableTable, { type Column } from '../components/SortableTable'
-import SegmentedControl from '../components/SegmentedControl'
+import { dashboardApi } from '../api/dashboard'
+import { useBucketScope } from '../state/bucketScope'
+import { usePageChrome } from '../state/pageChrome'
+import AddContractSheet from '../components/AddContractSheet'
+import Button from '../components/Button'
+import { buttonClasses } from '../components/buttonClasses'
+import Card from '../components/Card'
+import ComingUpRow from '../components/ComingUpRow'
+import ContractSheet from '../components/ContractSheet'
+import EmptyState from '../components/EmptyState'
+import Icon from '../components/Icon'
+import IconButton from '../components/IconButton'
+import Money from '../components/Money'
+import MonthPicker, { currentMonth, formatMonth, shiftMonth } from '../components/MonthPicker'
+import MonthSummary, { formatMoneyText } from '../components/MonthSummary'
 import QueryError from '../components/QueryError'
-import type { MonthTotal, SubscriptionSummaryItem } from '../types'
+import Skeleton from '../components/Skeleton'
+import type { CategoryTotal, SubscriptionSummaryItem, YearlySummary } from '../types'
 
-// Neutral, non-semantic palette: red/green would read as good/bad here.
-const COLORS = [
-  '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6',
-  '#f97316', '#6366f1', '#0ea5e9', '#a855f7',
-]
+const COMING_UP = 5
+const TOP_CATEGORIES = 5
 
-// Hash the name so a category keeps its colour across filters and reloads.
-function colorFor(category: string): string {
-  let h = 0
-  for (const ch of category) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return COLORS[h % COLORS.length]
+const LINK =
+  'inline-flex min-h-11 items-center rounded-field px-1 text-body font-bold text-action-text underline hover:bg-action-soft'
+
+interface CategoryRow {
+  label: string
+  total: number
+  /** The categories this row stands for ("Other" covers several). */
+  categories: string[]
 }
 
-const MODE_OPTIONS: { value: 'average' | 'real'; label: string }[] = [
-  { value: 'average', label: 'Average monthly' },
-  { value: 'real', label: 'Real monthly' },
-]
-
-const fmtEur = (v: number) =>
-  new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR' }).format(v)
-
-const fmtEurCompact = new Intl.NumberFormat(undefined, {
-  style: 'currency',
-  currency: 'EUR',
-  notation: 'compact',
-  maximumFractionDigits: 1,
-})
-
-const shortLabel = (text: string, max = 14) =>
-  text.length > max ? `${text.slice(0, max - 1)}…` : text
-
-/**
- * Recharts v3 no longer passes chart-coordinate data (activeLabel etc.) to
- * a chart's `onClick` prop — it's now a plain DOM MouseEvent, since
- * hit-testing moved into an internal Redux store exposed via hooks instead.
- * `useActiveTooltipLabel` is the replacement, but it only works inside the
- * chart's own React context, so this invisible helper — rendered as a
- * child of <AreaChart> — mirrors the hook's value into a ref the click
- * handler (attached to the chart itself, outside that context) can read.
- */
-function ActiveLabelTracker({
-  onChange,
-}: {
-  onChange: (label: string | number | undefined) => void
-}) {
-  const label = useActiveTooltipLabel()
-  useEffect(() => {
-    onChange(label)
-  }, [label, onChange])
-  return null
+function categoryRows(byCategory: CategoryTotal[]): CategoryRow[] {
+  const sorted = [...byCategory].sort((a, b) => b.total - a.total)
+  const row = (c: CategoryTotal) => ({ label: c.category, total: c.total, categories: [c.category] })
+  if (sorted.length <= TOP_CATEGORIES + 1) return sorted.map(row)
+  const rest = sorted.slice(TOP_CATEGORIES)
+  return [
+    ...sorted.slice(0, TOP_CATEGORIES).map(row),
+    {
+      label: 'Other',
+      total: rest.reduce((sum, c) => sum + c.total, 0),
+      categories: rest.map((c) => c.category),
+    },
+  ]
 }
 
 export default function Dashboard() {
-  const [mode, setMode] = useState<'average' | 'real'>('real')
-  const [month, setMonth] = useState(() => {
-    const now = new Date()
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-  })
-  const [bucketId, setBucketId] = useState<string>('')
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
+  const [month, setMonth] = useState(() => currentMonth())
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
+  const [openItem, setOpenItem] = useState<SubscriptionSummaryItem | null>(null)
+  const [filter, setFilter] = useState<{ scope: string; label: string } | null>(null)
+  const queryClient = useQueryClient()
+  const { bucketId, buckets, bucketColor } = useBucketScope()
+  const bucketsQuery = useQuery({ queryKey: ['buckets'], queryFn: bucketsApi.list })
 
-  const year = parseInt(month.slice(0, 4), 10)
-  const monthName = new Date(`${month}-01T00:00:00`).toLocaleString(undefined, { month: 'long' })
+  const scopedId = bucketId === 'all' ? undefined : bucketId
+  const year = Number(month.slice(0, 4))
 
-  // Clear category filter when main controls change
-  const handleModeChange = useCallback((m: 'average' | 'real') => {
-    setMode(m); setSelectedCategory(null)
-  }, [])
-  const handleMonthChange = useCallback((m: string) => {
-    setMonth(m); setSelectedCategory(null)
-  }, [])
-  const handleBucketChange = useCallback((id: string) => {
-    setBucketId(id); setSelectedCategory(null)
-  }, [])
-
-  // ── Data fetching ─────────────────────────────────────────────────────────
-  const { data: buckets = [] } = useQuery({
-    queryKey: ['buckets'],
-    queryFn: bucketsApi.list,
-  })
-
-  const summaryQuery = useQuery({
-    queryKey: ['dashboard', mode, month, bucketId],
-    queryFn: () =>
-      dashboardApi.getSummary({ mode, month, bucket_id: bucketId || undefined }),
+  // One query for both modes, so the sentence never mixes two months.
+  const glance = useQuery({
+    queryKey: ['dashboard', 'glance', month, bucketId],
+    queryFn: async () => {
+      const [real, average] = await Promise.all([
+        dashboardApi.getSummary({ mode: 'real', month, bucket_id: scopedId }),
+        dashboardApi.getSummary({ mode: 'average', month, bucket_id: scopedId }),
+      ])
+      return { month, bucketId, real, average }
+    },
+    enabled: !bucketsQuery.isPending,
     placeholderData: keepPreviousData,
   })
-  const { data: summary } = summaryQuery
 
-  const yearlyQuery = useQuery({
+  const yearly = useQuery({
     queryKey: ['dashboard-yearly', year, bucketId],
-    queryFn: () =>
-      dashboardApi.getYearlySummary({ year, bucket_id: bucketId || undefined }),
+    queryFn: () => dashboardApi.getYearlySummary({ year, bucket_id: scopedId }),
+    enabled: !bucketsQuery.isPending,
     placeholderData: keepPreviousData,
   })
-  const { data: yearly } = yearlyQuery
 
-  // Label of the selected month for the reference line ("Jan", "Feb", …)
-  const selectedMonthLabel = yearly?.months.find((m) => m.month === month)?.label
-  const peakMonth = yearly?.months.reduce<MonthTotal | null>(
-    (best, m) => (!best || m.total > best.total ? m : best),
-    null,
+  usePageChrome(
+    {
+      title: 'Home',
+      titleNav: {
+        previous: (
+          <IconButton aria-label="Previous month" onClick={() => setMonth((m) => shiftMonth(m, -1))}>
+            <Icon icon={ChevronLeft} />
+          </IconButton>
+        ),
+        heading: (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={`${formatMonth(month, 'long')}, choose month`}
+            onClick={() => setPickerOpen(true)}
+            className="num min-h-11 whitespace-nowrap rounded-full font-extrabold md:px-1 transition-colors hover:bg-ground-deep max-[359px]:text-lead"
+          >
+            <span className="md:hidden lg:inline xl:hidden">{formatMonth(month, 'short')}</span>
+            <span className="hidden md:inline lg:hidden xl:inline">{formatMonth(month, 'long')}</span>
+          </button>
+        ),
+        next: (
+          <IconButton aria-label="Next month" onClick={() => setMonth((m) => shiftMonth(m, 1))}>
+            <Icon icon={ChevronRight} />
+          </IconButton>
+        ),
+      },
+    },
+    [month],
   )
-  const yearlyLabel =
-    peakMonth && peakMonth.total > 0
-      ? `Real costs for ${year}: peak in ${peakMonth.label} at ${fmtEur(peakMonth.total)}`
-      : `Real costs for ${year}`
 
-  // Kept in sync by <ActiveLabelTracker>; read by the chart's onClick handler.
-  const activeLabelRef = useRef<string | number | undefined>(undefined)
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    void queryClient.invalidateQueries({ queryKey: ['dashboard-yearly'] })
+    void queryClient.invalidateQueries({ queryKey: ['buckets'] })
+  }
+
+  const closeAdd = () => {
+    setAddOpen(false)
+    refresh()
+  }
+
+  // Also after a plain close: documents may have changed inside the sheet.
+  const closeContract = () => {
+    setOpenItem(null)
+    refresh()
+  }
+
+  const data = glance.data
+  const inScope = buckets.filter((b) => bucketId === 'all' || b.id === bucketId)
+  const contractCount = inScope.reduce(
+    (sum, b) => sum + (b.subscription_count ?? 0) + (b.insurance_count ?? 0),
+    0,
+  )
+  const noContracts =
+    data !== undefined &&
+    contractCount === 0 &&
+    data.real.subscriptions.length === 0 &&
+    data.average.subscriptions.length === 0
+
+  let content
+  if (glance.isError) {
+    content = <QueryError what="this month’s spending" onRetry={() => void glance.refetch()} />
+  } else if (!data) {
+    content = <HomeSkeleton />
+  } else if (noContracts) {
+    const bucketName = scopedId ? inScope[0]?.name : undefined
+    content = (
+      <Card>
+        {buckets.length === 0 ? (
+          <EmptyState
+            action={
+              <Link to="/settings/buckets" className={buttonClasses()}>
+                Create a bucket
+              </Link>
+            }
+          >
+            Buckets keep contracts apart, like Household and Business. Create one to start.
+          </EmptyState>
+        ) : (
+          <EmptyState
+            action={<Button onClick={() => setAddOpen(true)}>Add your first contract</Button>}
+          >
+            No contracts {bucketName ? `in ${bucketName} ` : ''}yet. Add one to see what you pay each
+            month.
+          </EmptyState>
+        )}
+      </Card>
+    )
+  } else {
+    const scopeKey = `${data.month}|${data.bucketId}`
+    const rows = categoryRows(data.real.by_category)
+    const selected =
+      filter?.scope === scopeKey ? rows.find((r) => r.label === filter.label) : undefined
+
+    content = (
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start lg:gap-5">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 lg:gap-5">
+          <MonthSummary
+            month={data.month}
+            total={data.real.total_monthly}
+            usual={data.average.total_monthly}
+          />
+          <ComingUp
+            month={data.month}
+            items={data.real.subscriptions}
+            scopedId={data.bucketId === 'all' ? undefined : data.bucketId}
+            filter={selected}
+            onClearFilter={() => setFilter(null)}
+            onOpen={setOpenItem}
+            bucketColor={bucketColor}
+            bucketName={
+              data.bucketId === 'all' && buckets.length > 1
+                ? (id) => buckets.find((b) => b.id === id)?.name
+                : undefined
+            }
+          />
+        </div>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 lg:gap-5">
+          {rows.length > 0 ? (
+            <WhereItGoes
+              rows={rows}
+              selected={selected?.label}
+              onSelect={(label) =>
+                setFilter(label === selected?.label ? null : { scope: scopeKey, label })
+              }
+            />
+          ) : null}
+          <YearCard
+            year={year}
+            data={yearly.data}
+            isError={yearly.isError}
+            onRetry={() => void yearly.refetch()}
+            month={month}
+            onSelect={setMonth}
+          />
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div className="space-y-6">
-      {/* ── Controls ──────────────────────────────────────────────────────── */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-4">
-          <SegmentedControl
-            label="Cost mode"
-            value={mode}
-            options={MODE_OPTIONS}
-            onChange={handleModeChange}
-          />
-
-          <MonthPicker value={month} onChange={handleMonthChange} />
-
-          <div className="flex items-center gap-2">
-            <Filter size={16} className="text-gray-500" aria-hidden="true" />
-            <select
-              aria-label="Bucket"
-              value={bucketId}
-              onChange={(e) => handleBucketChange(e.target.value)}
-              className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
-            >
-              <option value="">All buckets</option>
-              {buckets.map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
-              ))}
-            </select>
-          </div>
-
-          {summaryQuery.isFetching && !summaryQuery.isPending && (
-            <span role="status" className="text-xs text-gray-500">Updating…</span>
-          )}
-        </div>
-        <p className="text-xs text-gray-500">
-          {mode === 'average'
-            ? 'Average monthly converts each subscription to a monthly equivalent.'
-            : `Real monthly counts only the charges due in ${monthName}.`}
-        </p>
-      </div>
-
-      {summaryQuery.isPending ? (
-        <div role="status" className="text-gray-500 py-12 text-center">Loading…</div>
-      ) : summaryQuery.isError ? (
-        <QueryError what="this month’s spending" onRetry={() => summaryQuery.refetch()} />
-      ) : summary ? (
-        <>
-          {/* ── Total card ──────────────────────────────────────────────── */}
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 flex items-center gap-4">
-            <div className="bg-blue-50 rounded-xl p-3">
-              <TrendingUp size={28} className="text-blue-600" aria-hidden="true" />
-            </div>
-            <div>
-              <p className="text-sm text-gray-500 mb-0.5">
-                {mode === 'average' ? 'Average monthly spend' : `Real spend in ${monthName}`}
-              </p>
-              <p className="text-3xl font-bold text-gray-900">
-                <CurrencyDisplay amount={summary.total_monthly} currency="EUR" />
-              </p>
-            </div>
-          </div>
-
-          {summary.subscriptions.length === 0 && (
-            <div className="bg-white rounded-2xl border border-gray-200 py-10 text-center">
-              <p className="text-sm text-gray-500">
-                {mode === 'average'
-                  ? 'No subscriptions to show yet.'
-                  : `No charges due in ${monthName}.`}
-              </p>
-            </div>
-          )}
-
-          {/* ── Yearly overview chart ────────────────────────────────────── */}
-          <div className="bg-white rounded-2xl border border-gray-200 p-6">
-            <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <CalendarDays size={16} className="text-blue-500" aria-hidden="true" />
-                <h2 className="text-base font-semibold text-gray-800">
-                  Real costs · {year}
-                </h2>
-              </div>
-              <div className="flex items-center gap-3 text-xs">
-                <span className="inline-flex items-center gap-1.5 text-gray-500">
-                  <span className="w-2 h-2 rounded-full bg-blue-500" aria-hidden="true" />
-                  Baseline
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-gray-500">
-                  <span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
-                  On top
-                </span>
-              </div>
-            </div>
-            <p className="text-xs text-gray-500 mb-5">
-              Baseline is recurring monthly spend; on-top is non-monthly charges landing that month.
-            </p>
-
-            {yearlyQuery.isPending ? (
-              <div role="status" className="h-48 flex items-center justify-center text-gray-500 text-sm">
-                Loading…
-              </div>
-            ) : yearlyQuery.isError ? (
-              <QueryError what="the yearly overview" onRetry={() => yearlyQuery.refetch()} />
-            ) : yearly ? (
-              <>
-              <div role="img" aria-label={yearlyLabel}>
-              <ResponsiveContainer width="100%" height={200}>
-                <AreaChart
-                  data={yearly.months}
-                  margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
-                  className="cursor-pointer outline-none"
-                  onClick={() => {
-                    const label = activeLabelRef.current
-                    const targetMonth = yearly.months.find((mo) => mo.label === label)?.month
-                    if (targetMonth) handleMonthChange(targetMonth)
-                  }}
-                >
-                  <ActiveLabelTracker onChange={(l) => { activeLabelRef.current = l }} />
-                  <defs>
-                    <linearGradient id="baselineGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%"  stopColor="#3b82f6" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05} />
-                    </linearGradient>
-                    <linearGradient id="onTopGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%"  stopColor="#f59e0b" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.05} />
-                    </linearGradient>
-                  </defs>
-
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
-
-                  <XAxis
-                    dataKey="label"
-                    interval={0}
-                    axisLine={false}
-                    tickLine={false}
-                    tick={(props: unknown) => {
-                      const { x, y, payload } = props as { x: number; y: number; payload: { value: string } }
-                      const targetMonth = yearly.months.find((mo) => mo.label === payload.value)?.month
-                      const isSelected = payload.value === selectedMonthLabel
-                      return (
-                        <text
-                          x={x} y={y} dy={12}
-                          textAnchor="middle"
-                          fontSize={12}
-                          fill={isSelected ? '#2563eb' : '#6b7280'}
-                          fontWeight={isSelected ? 600 : 400}
-                          style={{ cursor: 'pointer', userSelect: 'none' }}
-                          onClick={(e) => {
-                            // Stop this precise tick-based selection from also
-                            // bubbling to the chart's own onClick, which uses
-                            // the hover-tracked active label — that label
-                            // isn't reliably in sync with the axis row (it
-                            // tracks the plot area), so letting both fire
-                            // could overwrite this correct value with a stale
-                            // one.
-                            e.stopPropagation()
-                            if (targetMonth) handleMonthChange(targetMonth)
-                          }}
-                        >
-                          {payload.value}
-                        </text>
-                      )
-                    }}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 11, fill: '#6b7280' }}
-                    axisLine={false}
-                    tickLine={false}
-                    tickFormatter={(v: number) => fmtEurCompact.format(v)}
-                    width={56}
-                  />
-
-                  <Tooltip
-                    formatter={(value, name) => [
-                      fmtEur(Number(value)),
-                      name === 'baseline' ? 'Baseline' : name === 'on_top' ? 'On top' : 'Total',
-                    ]}
-                    contentStyle={{
-                      borderRadius: '10px',
-                      border: '1px solid #e5e7eb',
-                      fontSize: 13,
-                    }}
-                  />
-
-                  {/* Vertical marker for the currently selected month */}
-                  {selectedMonthLabel && (
-                    <ReferenceLine
-                      x={selectedMonthLabel}
-                      stroke="#2563eb"
-                      strokeWidth={1.5}
-                      strokeDasharray="4 3"
-                    />
-                  )}
-
-                  <Area
-                    type="monotone"
-                    dataKey="baseline"
-                    stackId="1"
-                    stroke="#3b82f6"
-                    strokeWidth={2}
-                    fill="url(#baselineGradient)"
-                    activeDot={{ r: 5, fill: '#2563eb', stroke: '#fff', strokeWidth: 2 }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="on_top"
-                    stackId="1"
-                    stroke="#f59e0b"
-                    strokeWidth={2}
-                    fill="url(#onTopGradient)"
-                    activeDot={{ r: 5, fill: '#d97706', stroke: '#fff', strokeWidth: 2 }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-              </div>
-              <div role="group" aria-label="Select month" className="grid grid-cols-6 sm:grid-cols-12 gap-1 mt-4">
-                {yearly.months.map((mo) => (
-                  <button
-                    key={mo.month}
-                    type="button"
-                    aria-pressed={mo.month === month}
-                    onClick={() => handleMonthChange(mo.month)}
-                    className={`text-xs py-1.5 rounded-md font-medium transition ${
-                      mo.month === month
-                        ? 'bg-blue-600 text-white'
-                        : 'text-gray-600 hover:bg-gray-100'
-                    }`}
-                  >
-                    {mo.label}
-                  </button>
-                ))}
-              </div>
-              </>
-            ) : null}
-          </div>
-
-          {/* ── Category breakdown chart ─────────────────────────────────── */}
-          {summary.by_category.length > 0 && (
-            <div className="bg-white rounded-2xl border border-gray-200 p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-base font-semibold text-gray-800">By category</h2>
-                {selectedCategory && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCategory(null)}
-                    aria-label={`Clear category filter: ${selectedCategory}`}
-                    className="flex items-center gap-1 text-xs bg-blue-50 text-blue-700 border border-blue-200 rounded-full px-3 py-1 hover:bg-blue-100 transition"
-                  >
-                    {selectedCategory}
-                    <X size={12} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-              <div
-                role="img"
-                aria-label={`Spend by category: ${summary.by_category
-                  .map((c) => `${c.category} ${fmtEur(c.total)}`)
-                  .join(', ')}`}
-              >
-              <ResponsiveContainer width="100%" height={240}>
-                <BarChart
-                  data={summary.by_category}
-                  layout="vertical"
-                  style={{ cursor: 'pointer' }}
-                >
-                  <XAxis type="number" tick={{ fontSize: 12 }} tickFormatter={(v: number) => fmtEurCompact.format(v)} />
-                  <YAxis
-                    dataKey="category"
-                    type="category"
-                    width={100}
-                    tick={({ x, y, payload }) => (
-                      <text
-                        x={x}
-                        y={y}
-                        dy={4}
-                        textAnchor="end"
-                        fontSize={12}
-                        fill={payload.value === selectedCategory ? '#2563eb' : '#6b7280'}
-                        fontWeight={payload.value === selectedCategory ? 600 : 400}
-                        style={{ cursor: 'pointer' }}
-                        onClick={() =>
-                          setSelectedCategory(
-                            selectedCategory === payload.value ? null : payload.value,
-                          )
-                        }
-                      >
-                        <title>{payload.value}</title>
-                        {shortLabel(payload.value)}
-                      </text>
-                    )}
-                  />
-                  <Tooltip
-                    formatter={(value) => fmtEur(Number(value))}
-                  />
-                  <Bar
-                    dataKey="total"
-                    radius={[0, 6, 6, 0]}
-                    onClick={(data: unknown) => {
-                      const cat = (data as { category?: string })?.category
-                      if (cat) setSelectedCategory(selectedCategory === cat ? null : cat)
-                    }}
-                  >
-                    {summary.by_category.map((entry, i) => (
-                      <Cell
-                        key={entry.category || i}
-                        fill={colorFor(entry.category)}
-                        opacity={
-                          selectedCategory === null || selectedCategory === entry.category
-                            ? 1
-                            : 0.3
-                        }
-                      />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-              </div>
-            </div>
-          )}
-
-          {/* ── Subscription table ───────────────────────────────────────── */}
-          {summary.subscriptions.length > 0 &&
-            (() => {
-              const visible = selectedCategory
-                ? summary.subscriptions.filter((s) => s.category === selectedCategory)
-                : summary.subscriptions
-              if (visible.length === 0) return null
-
-              const baselineTotal = visible
-                .filter((s) => s.is_baseline)
-                .reduce((sum, s) => sum + s.monthly_amount, 0)
-              const onTopTotal = visible
-                .filter((s) => !s.is_baseline)
-                .reduce((sum, s) => sum + s.monthly_amount, 0)
-
-              const columns: Column<SubscriptionSummaryItem>[] = [
-                {
-                  key: 'name',
-                  label: 'Name',
-                  render: (s) => (
-                    <span className="inline-flex items-center gap-1.5">
-                      {s.kind === 'insurance' && (
-                        <Shield size={13} className="text-blue-500 shrink-0" aria-hidden="true" />
-                      )}
-                      {s.name}
-                    </span>
-                  ),
-                },
-                {
-                  key: 'recurring_interval',
-                  label: 'Interval',
-                  render: (s) => <IntervalBadge interval={s.recurring_interval} />,
-                },
-                {
-                  key: 'is_baseline',
-                  label: 'Type',
-                  render: (s) => (
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full border ${
-                        s.is_baseline
-                          ? 'bg-blue-50 text-blue-700 border-blue-200'
-                          : 'bg-amber-50 text-amber-800 border-amber-200'
-                      }`}
-                    >
-                      {s.is_baseline ? 'Baseline' : 'On top'}
-                    </span>
-                  ),
-                },
-                {
-                  key: 'monthly_amount',
-                  label: 'Monthly amount',
-                  render: (s) => (
-                    <span className="font-medium">
-                      <CurrencyDisplay amount={s.monthly_amount} currency={s.currency} />
-                    </span>
-                  ),
-                },
-              ]
-
-              return (
-                <div className="bg-white rounded-2xl border border-gray-200 p-6">
-                  <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-                    <h2 className="text-base font-semibold text-gray-800">
-                      Subscriptions
-                      {selectedCategory && (
-                        <span className="ml-2 text-sm font-normal text-gray-500">
-                          — {selectedCategory}
-                        </span>
-                      )}
-                    </h2>
-                    <div className="flex items-center gap-3 text-xs">
-                      <span className="inline-flex items-center gap-1.5 text-gray-500">
-                        <span className="w-2 h-2 rounded-full bg-blue-500" aria-hidden="true" />
-                        Baseline: {fmtEur(baselineTotal)}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 text-gray-500">
-                        <span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
-                        On top: {fmtEur(onTopTotal)}
-                      </span>
-                    </div>
-                  </div>
-                  <SortableTable
-                    columns={columns}
-                    data={visible}
-                    rowKey={(s) => `${s.kind}:${s.id ?? `${s.name}:${s.category}:${s.monthly_amount}`}`}
-                    defaultSort={{ key: 'name', dir: 'asc' }}
-                  />
-                </div>
-              )
-            })()}
-        </>
+    <div className="relative">
+      <p
+        role="status"
+        className={clsx(
+          'pointer-events-none absolute -top-2 right-2 z-10 rounded-full text-caption font-bold text-ink-soft',
+          glance.isPlaceholderData && 'bg-ground-deep px-3 py-1 shadow-card',
+        )}
+      >
+        {glance.isPlaceholderData ? 'Updating…' : ''}
+      </p>
+      {content}
+      {pickerOpen ? (
+        <MonthPicker value={month} onChange={setMonth} onClose={() => setPickerOpen(false)} />
       ) : null}
+      {addOpen ? <AddContractSheet bucketId={scopedId} onClose={closeAdd} /> : null}
+      {openItem?.id && openItem.bucket_id ? (
+        <ContractSheet
+          bucketId={openItem.bucket_id}
+          kind={openItem.kind}
+          contractId={openItem.id}
+          onClose={closeContract}
+          onSaved={closeContract}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function ComingUp({
+  month,
+  items,
+  scopedId,
+  filter,
+  onClearFilter,
+  onOpen,
+  bucketColor,
+  bucketName,
+}: {
+  month: string
+  items: SubscriptionSummaryItem[]
+  scopedId?: string
+  filter?: CategoryRow
+  onClearFilter: () => void
+  onOpen: (item: SubscriptionSummaryItem) => void
+  bucketColor: (id: string) => string
+  bucketName?: (id: string) => string | undefined
+}) {
+  const now = new Date()
+  const thisMonth = currentMonth(now)
+  const today = `${thisMonth}-${String(now.getDate()).padStart(2, '0')}`
+  const monthName = formatMonth(month, 'name')
+  const past = month < thisMonth
+
+  const sorted = [...items].sort(
+    (a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? '') || a.name.localeCompare(b.name),
+  )
+  // A category filter shows everything behind its bar, including what is already paid.
+  const shown = filter
+    ? sorted.filter((s) => filter.categories.includes(s.category))
+    : sorted
+        .filter((s) => month !== thisMonth || (s.due_date ?? '') >= today)
+        .slice(0, COMING_UP)
+
+  const params = new URLSearchParams({ month })
+  if (scopedId) params.set('bucket', scopedId)
+
+  return (
+    <Card as="section" aria-labelledby="coming-up-title" className="px-3 sm:px-3">
+      <div className="flex min-h-11 items-center justify-between gap-3 px-2 sm:px-3">
+        <h2 id="coming-up-title" className="text-lead font-extrabold text-ink sm:text-title">
+          {past ? `Paid in ${monthName}` : 'Coming up'}
+        </h2>
+        {items.length > 0 ? (
+          <Link to={`/contracts?${params}`} className={LINK}>
+            See all {items.length}
+          </Link>
+        ) : null}
+      </div>
+      {filter ? (
+        <div className="px-2 pb-1 sm:px-3">
+          <button
+            type="button"
+            onClick={onClearFilter}
+            aria-label={`Clear category filter: ${filter.label}`}
+            className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full bg-action-soft px-4 text-body font-bold text-action-text"
+          >
+            <span className="truncate">{filter.label}</span>
+            <Icon icon={X} className="shrink-0" />
+          </button>
+        </div>
+      ) : null}
+      {shown.length > 0 ? (
+        <ul className="divide-y divide-hairline">
+          {shown.map((item) => (
+            <li key={`${item.kind}:${item.id}`}>
+              <ComingUpRow
+                item={item}
+                color={bucketColor(item.bucket_id ?? '')}
+                bucketName={bucketName?.(item.bucket_id ?? '')}
+                onOpen={() => onOpen(item)}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-2 py-4 text-body text-ink-soft sm:px-3">
+          {items.length === 0
+            ? `Nothing ${past ? 'was' : 'is'} due in ${monthName}.`
+            : `Everything for ${monthName} is already paid.`}
+        </p>
+      )}
+    </Card>
+  )
+}
+
+function WhereItGoes({
+  rows,
+  selected,
+  onSelect,
+}: {
+  rows: CategoryRow[]
+  selected?: string
+  onSelect: (label: string) => void
+}) {
+  const max = Math.max(...rows.map((r) => r.total), 0)
+  return (
+    <Card as="section" aria-labelledby="where-title" className="px-3 sm:px-3">
+      <h2 id="where-title" className="px-2 text-lead font-extrabold text-ink sm:px-3 sm:text-title">
+        Where it goes
+      </h2>
+      <ul className="mt-2">
+        {rows.map((row) => (
+          <li key={row.label}>
+            <button
+              type="button"
+              aria-pressed={selected === row.label}
+              onClick={() => onSelect(row.label)}
+              className={clsx(
+                'grid min-h-11 w-full grid-cols-[minmax(0,6.5rem)_minmax(3rem,1fr)_auto] items-center gap-3 lg:gap-2 xl:gap-3 rounded-field px-2 text-left text-body transition-colors sm:px-3',
+                selected === row.label ? 'bg-action-soft' : 'hover:bg-ground-deep',
+              )}
+            >
+              <span className="truncate text-ink" title={row.label}>
+                {row.label}
+              </span>
+              <span aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-track">
+                <span
+                  className="block h-full rounded-full bg-ink"
+                  style={{ width: `${max > 0 ? (row.total / max) * 100 : 0}%` }}
+                />
+              </span>
+              <Money amount={row.total} className="text-right xl:min-w-20 font-extrabold text-ink" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+function YearCard({
+  year,
+  data,
+  isError,
+  onRetry,
+  month,
+  onSelect,
+}: {
+  year: number
+  data?: YearlySummary
+  isError: boolean
+  onRetry: () => void
+  month: string
+  onSelect: (month: string) => void
+}) {
+  const shownYear = data?.year ?? year
+  const title = shownYear === new Date().getFullYear() ? 'The year so far' : `The year ${shownYear}`
+  const max = Math.max(...(data?.months.map((m) => m.total) ?? []), 0)
+  const peak = data?.months.find((m) => m.total === max)
+
+  return (
+    <Card as="section" aria-labelledby="year-title">
+      <h2 id="year-title" className="text-lead font-extrabold text-ink sm:text-title">
+        {title}
+      </h2>
+      {isError ? (
+        <QueryError what="the yearly overview" onRetry={onRetry} className="mt-3" />
+      ) : !data ? (
+        <div role="status" className="mt-4">
+          <span className="sr-only">Loading the year…</span>
+          <Skeleton className="h-40 w-full" />
+        </div>
+      ) : (
+        <>
+          <p className="sr-only">
+            {max > 0 && peak
+              ? `The most expensive month of ${data.year} is ${formatMonth(peak.month, 'name')} at ${formatMoneyText(max)}.`
+              : `Nothing is due in ${data.year}.`}
+          </p>
+          <div role="group" aria-label={`Months of ${data.year}`} className="-mx-1 mt-3 flex">
+            {data.months.map((m) => {
+              const selected = m.month === month
+              const label = `${formatMonth(m.month, 'long')}: ${formatMoneyText(m.total)}`
+              return (
+                <button
+                  key={m.month}
+                  type="button"
+                  aria-pressed={selected}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => onSelect(m.month)}
+                  className="group flex min-w-0 flex-1 flex-col items-center gap-2 rounded-lg px-0.5 pt-1 sm:px-1"
+                >
+                  <span aria-hidden="true" className="flex h-32 w-full items-end">
+                    <span
+                      className={clsx(
+                        'w-full rounded-md transition-colors',
+                        selected ? 'bg-ink' : 'bg-track group-hover:bg-track-ontop',
+                      )}
+                      style={{ height: `max(0.25rem, ${max > 0 ? (m.total / max) * 100 : 0}%)` }}
+                    />
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={clsx(
+                      'text-caption',
+                      selected ? 'font-extrabold text-ink' : 'text-ink-muted',
+                    )}
+                  >
+                    {m.label.slice(0, 1)}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+    </Card>
+  )
+}
+
+function HomeSkeleton() {
+  return (
+    <div
+      role="status"
+      className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start lg:gap-5"
+    >
+      <span className="sr-only">Loading your month…</span>
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 lg:gap-5">
+        <Card className="p-5 sm:p-6 lg:p-7">
+          <Skeleton className="h-7 w-32" />
+          <Skeleton className="mt-3 h-12 w-3/4" />
+          <Skeleton className="mt-3 h-5 w-2/3" />
+          <Skeleton className="mt-8 h-3.5 w-full rounded-full" />
+          <Skeleton className="mt-4 h-4 w-1/3" />
+        </Card>
+        <Card>
+          <Skeleton className="h-6 w-32" />
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="mt-4 flex items-center gap-4">
+              <Skeleton className="h-10 w-11" />
+              <div className="flex-1">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="mt-2 h-4 w-1/3" />
+              </div>
+              <Skeleton className="h-5 w-16" />
+            </div>
+          ))}
+        </Card>
+      </div>
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 lg:gap-5">
+        <Card>
+          <Skeleton className="h-6 w-36" />
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="mt-4 h-4 w-full" />
+          ))}
+        </Card>
+        <Card>
+          <Skeleton className="h-6 w-36" />
+          <Skeleton className="mt-4 h-32 w-full" />
+        </Card>
+      </div>
     </div>
   )
 }

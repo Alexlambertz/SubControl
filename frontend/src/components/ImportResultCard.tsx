@@ -1,10 +1,13 @@
 /**
  * Summary of an import run: how many succeeded, which ones failed and why.
- * Failures are listed by name so the user can act on them.
+ * Every failed item stays listed by name so the user can act on it.
  */
 
 import { useId, type ReactNode } from 'react'
-import { AlertCircle, CheckCircle, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2 } from 'lucide-react'
+import Button from './Button'
+import Card from './Card'
+import Icon from './Icon'
 
 export interface ImportFailure {
   label: string
@@ -33,39 +36,34 @@ export default function ImportResultCard({
 }: Props) {
   const headingId = useId()
   return (
-    <section
-      aria-labelledby={headingId}
-      className="bg-white rounded-2xl border border-gray-200 p-6 space-y-3"
-    >
-      <h3 id={headingId} className="text-sm font-semibold text-gray-800">
+    <Card as="section" aria-labelledby={headingId} className="space-y-4">
+      <h3 id={headingId} className="text-body font-bold text-ink">
         {title}
       </h3>
 
       <div role="status" className="space-y-1.5">
-        <p className="flex items-center gap-1.5 text-sm text-green-700">
-          <CheckCircle size={16} className="text-green-600 shrink-0" aria-hidden="true" />
+        <p className="flex items-center gap-2 text-body font-bold text-success">
+          <Icon icon={CheckCircle2} className="shrink-0" />
           <span>
-            <strong>{successCount}</strong> {successLabel}
+            <span className="num">{successCount}</span> {successLabel}
           </span>
         </p>
-        {notes ? <div className="text-sm text-gray-700 pl-6">{notes}</div> : null}
+        {notes ? <div className="pl-7 text-body text-ink-soft">{notes}</div> : null}
       </div>
 
       {failures.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="flex items-center gap-1.5 text-sm text-red-700">
-            <AlertCircle size={16} className="text-red-600 shrink-0" aria-hidden="true" />
+        <div className="space-y-2">
+          <p className="flex items-center gap-2 text-body font-bold text-danger">
+            <Icon icon={AlertCircle} className="shrink-0" />
             <span>
-              <strong>{failures.length}</strong> failed
+              <span className="num">{failures.length}</span> not imported
             </span>
           </p>
-          <ul className="border border-red-100 rounded-lg divide-y divide-red-50 text-xs">
+          <ul className="divide-y divide-hairline overflow-hidden rounded-field border border-hairline text-caption">
             {failures.map((failure, i) => (
-              <li key={i} className="px-3 py-2 flex flex-col sm:flex-row gap-1 sm:gap-3">
-                <span className="font-medium text-gray-800 sm:shrink-0 sm:max-w-[40%] break-words">
-                  {failure.label}
-                </span>
-                <span className="text-red-800 break-words">{failure.message}</span>
+              <li key={i} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:gap-4">
+                <span className="break-words font-bold text-ink sm:max-w-[40%] sm:shrink-0">{failure.label}</span>
+                <span className="break-words text-danger">{failure.message}</span>
               </li>
             ))}
           </ul>
@@ -75,14 +73,10 @@ export default function ImportResultCard({
       {footer}
 
       {onDismiss && (
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="flex items-center gap-1 text-xs text-gray-600 hover:text-gray-900 py-1"
-        >
-          <X size={12} aria-hidden="true" /> Dismiss
-        </button>
+        <Button variant="ghost" size="sm" onClick={onDismiss}>
+          Dismiss
+        </Button>
       )}
-    </section>
+    </Card>
   )
 }

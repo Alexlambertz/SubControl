@@ -1,23 +1,159 @@
 @import "tailwindcss";
 
-/* Base resets */
+@theme static {
+  --font-sans: "Nunito Variable", "Nunito", ui-rounded, system-ui, sans-serif;
+
+  --color-ground: #FBF1E6;
+  --color-ground-deep: #F4E6D6;
+  --color-surface: #FFFFFF;
+  --color-hairline: #EFE0CF;
+  --color-field-border: #9C8672;
+
+  --color-ink: #2B2320;
+  --color-ink-soft: #5E5048;
+  --color-ink-muted: #6F5F54;
+
+  --color-action: #CF3D19;
+  --color-action-text: #B93616;
+  --color-action-soft: #FFE3D8;
+  --color-focus: #CF3D19;
+  --color-scrim: rgb(43 35 32 / 0.45);
+
+  --color-success: #1F7A4D;
+  --color-success-soft: #E3F3EA;
+  --color-warning: #8A5A00;
+  --color-warning-soft: #FFF1CC;
+  --color-danger: #B3261E;
+  --color-danger-soft: #FDE7E4;
+
+  --color-bucket-1: #0F8B8D;
+  --color-bucket-2: #4B5BD6;
+  --color-bucket-3: #A23B8C;
+  --color-bucket-4: #5E7D1E;
+  --color-bucket-5: #B07800;
+  --color-bucket-6: #2F7BC0;
+  --color-bucket-7: #5B6B7A;
+  --color-bucket-8: #3C7D5A;
+
+  --color-track: #F0E2D2;
+  --color-track-ontop: #B0764A;
+
+  --radius-field: 14px;
+  --radius-card: 24px;
+  --radius-sheet: 28px;
+
+  --shadow-card: 0 1px 2px rgb(70 40 15 / 0.06), 0 10px 28px -14px rgb(70 40 15 / 0.18);
+  --shadow-float: 0 2px 4px rgb(70 40 15 / 0.10), 0 16px 32px -12px rgb(70 40 15 / 0.30);
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --duration-press: 140ms;
+  --duration-sheet: 240ms;
+  --duration-settle: 700ms;
+
+  --text-caption: 0.8125rem;
+  --text-body: 0.9375rem;
+  --text-lead: 1.0625rem;
+  --text-title: 1.375rem;
+  --text-headline: clamp(1.625rem, 1.2rem + 1.6vw, 2.25rem);
+  --text-total: clamp(2.5rem, 2rem + 2.6vw, 3.5rem);
+
+}
+
+:root {
+  color-scheme: light;
+  --scrollbar-thumb: #D9C3AA;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ground: #1C1511;  --color-ground-deep: #140E0B;  --color-surface: #2A211C;
+  --color-hairline: #3A2E26;  --color-field-border: #8E7863;
+  --color-ink: #F7EDE0;  --color-ink-soft: #D8C8B8;  --color-ink-muted: #BCA996;
+  --color-action: #CF3D19;
+  --color-action-text: #FF8F6B;  --color-action-soft: #4A2418;
+  --color-focus: #FF8F6B;
+  --color-scrim: rgb(0 0 0 / 0.6);
+  --color-success: #6FD3A0;  --color-success-soft: #17382B;
+  --color-warning: #F2C14E;  --color-warning-soft: #3D3013;
+  --color-danger: #FF9A92;  --color-danger-soft: #432220;
+  --color-bucket-1: #3FC1C3;  --color-bucket-2: #8A97FF;  --color-bucket-3: #E27BCB;  --color-bucket-4: #9CC152;
+  --color-bucket-5: #E0A92E;  --color-bucket-6: #6AB0F0;  --color-bucket-7: #9FB0C0;  --color-bucket-8: #6FC595;
+  --color-track: #3A2E26;  --color-track-ontop: #D49A6A;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 28px -14px rgb(0 0 0 / 0.6);
+  --shadow-float: 0 2px 4px rgb(0 0 0 / 0.4), 0 16px 32px -12px rgb(0 0 0 / 0.7);
+  --scrollbar-thumb: #5A4A3E;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-ground: #1C1511;  --color-ground-deep: #140E0B;  --color-surface: #2A211C;
+    --color-hairline: #3A2E26;  --color-field-border: #8E7863;
+    --color-ink: #F7EDE0;  --color-ink-soft: #D8C8B8;  --color-ink-muted: #BCA996;
+    --color-action: #CF3D19;
+    --color-action-text: #FF8F6B;  --color-action-soft: #4A2418;
+    --color-focus: #FF8F6B;
+    --color-scrim: rgb(0 0 0 / 0.6);
+    --color-success: #6FD3A0;  --color-success-soft: #17382B;
+    --color-warning: #F2C14E;  --color-warning-soft: #3D3013;
+    --color-danger: #FF9A92;  --color-danger-soft: #432220;
+    --color-bucket-1: #3FC1C3;  --color-bucket-2: #8A97FF;  --color-bucket-3: #E27BCB;  --color-bucket-4: #9CC152;
+    --color-bucket-5: #E0A92E;  --color-bucket-6: #6AB0F0;  --color-bucket-7: #9FB0C0;  --color-bucket-8: #6FC595;
+    --color-track: #3A2E26;  --color-track-ontop: #D49A6A;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 28px -14px rgb(0 0 0 / 0.6);
+    --shadow-float: 0 2px 4px rgb(0 0 0 / 0.4), 0 16px 32px -12px rgb(0 0 0 / 0.7);
+    --scrollbar-thumb: #5A4A3E;
+  }
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
 }
 
+html {
+  accent-color: var(--color-action);
+  caret-color: var(--color-action);
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: var(--text-body);
+  background: var(--color-ground);
+  color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
 }
 
-/* Visible keyboard focus everywhere (mouse clicks don't show it). */
+/* Keyboard focus must never land underneath the sticky header, bottom bar or floating button. */
+@media (max-width: 1023px) {
+  html {
+    scroll-padding-top: 7.5rem;
+    scroll-padding-bottom: calc(env(safe-area-inset-bottom) + 9rem);
+  }
+}
+
+h1, h2, h3 { text-wrap: balance; }
+
+::selection {
+  background: var(--color-action-soft);
+  color: var(--color-ink);
+}
+
+a { text-underline-offset: 3px; }
+
+.num, [data-money] {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
 :focus-visible {
-  outline: 2px solid var(--color-blue-600);
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-/* Respect reduced-motion preferences (spinners, drawer transitions). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -26,3 +162,26 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+.skeleton {
+  background-color: var(--color-ground-deep);
+  background-image: linear-gradient(90deg, transparent 0%, var(--color-hairline) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s linear infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+.sheet-backdrop { animation: sheet-fade var(--duration-sheet) var(--ease-out-quart) both; }
+.sheet-panel { animation: sheet-up var(--duration-sheet) var(--ease-out-quart) both; }
+
+@media (min-width: 768px) {
+  .sheet-panel { animation-name: sheet-pop; }
+}
+
+@keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes sheet-pop { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }

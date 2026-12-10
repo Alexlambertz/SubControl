@@ -379,9 +379,13 @@ def build_average_summary(
                 "monthly_amount": round(monthly, 2),
                 "currency": sub["currency"],
                 "category": cat,
+                "image_url": sub.get("image_url"),
+                "owner_name": sub.get("owner_name"),
                 "kind": sub.get("kind", "subscription"),
                 "recurring_interval": sub["recurring_interval"],
                 "is_baseline": sub["recurring_interval"] == "monthly",
+                "bucket_id": sub.get("bucket_id"),
+                "due_date": None,
             }
         )
         by_cat[cat] = by_cat.get(cat, 0.0) + monthly
@@ -435,9 +439,13 @@ def build_real_summary(subscriptions: list[dict], year: int, month: int) -> dict
                     "monthly_amount": round(sub["amount"], 2),
                     "currency": sub["currency"],
                     "category": cat,
+                    "image_url": sub.get("image_url"),
+                    "owner_name": sub.get("owner_name"),
                     "kind": sub.get("kind", "subscription"),
                     "recurring_interval": sub["recurring_interval"],
                     "is_baseline": sub["recurring_interval"] == "monthly",
+                    "bucket_id": sub.get("bucket_id"),
+                    "due_date": due.isoformat(),
                 }
             )
             by_cat[cat] = by_cat.get(cat, 0.0) + sub["amount"]

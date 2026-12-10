@@ -96,10 +96,16 @@ export interface Owner {
 export interface SubscriptionSummaryItem {
   /** Subscription or insurance id (depends on `kind`). */
   id?: string | null
+  bucket_id?: string | null
+  /** ISO date the charge falls on; only present for mode=real. */
+  due_date?: string | null
   name: string
   monthly_amount: number
   currency: string
   category: string
+  /** Fetched company logo; null for insurances. */
+  image_url: string | null
+  owner_name: string | null
   kind: 'subscription' | 'insurance'
   recurring_interval: RecurringInterval
   is_baseline: boolean

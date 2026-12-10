@@ -1,28 +1,34 @@
 /**
- * "AI Document Import" wizard — upload a policy PDF or a photo/screenshot,
- * let the AI propose subscription/insurance records extracted from it, then
- * let the user review/edit and selectively create them. Nothing is created
- * until the user explicitly clicks "Create selected". When a proposed
- * insurance is confirmed, the original uploaded file is attached to it as the
- * policy document. Fields the AI did not find stay empty and block creation.
+ * "From a document" panel: upload a policy PDF or a photo/screenshot, let the
+ * AI propose subscription/insurance records extracted from it, then let the
+ * user review and edit them and select which ones to create. Nothing is
+ * created until the user explicitly confirms. When a proposed insurance is
+ * created, the original file is attached to it as the policy document.
+ * Fields the AI did not find stay empty ("Not detected") and block creation.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { FileText, Loader2, Plus } from 'lucide-react'
+import { FileText, Plus } from 'lucide-react'
 import { subscriptionsApi } from '../../api/subscriptions'
 import { insurancesApi } from '../../api/insurances'
 import { aiImportApi } from '../../api/aiImport'
+import Button from '../../components/Button'
+import Card from '../../components/Card'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import DateField from '../../components/DateField'
+import Field from '../../components/Field'
 import FileDropZone from '../../components/FileDropZone'
+import Icon from '../../components/Icon'
 import ImportResultCard from '../../components/ImportResultCard'
+import Notice from '../../components/Notice'
 import QueryError from '../../components/QueryError'
 import { INTERVAL_LABELS } from '../../types'
 import type { AiConfidence, ExtractedRecord, ExtractedRecordFields, RecurringInterval } from '../../types'
-import { BucketSelect, ConfidenceBadge } from './importShared'
-import { INPUT_CLS, PRESELECT_COPY, isPreselected, useBuckets } from './importHelpers'
+import { ConfidenceBadge, ImportBucketField, SuggestedBadge } from './importShared'
+import { PRESELECT_COPY, isPreselected, useImportBucket } from './importHelpers'
+import { useElapsedSeconds } from './useElapsedSeconds'
 
 const MAX_BYTES = 20 * 1024 * 1024
 const ACCEPT = '.pdf,.png,.jpg,.jpeg'
@@ -41,7 +47,7 @@ interface Row {
   attachError?: string
 }
 
-type Pending = { kind: 'bucket'; bucketId: string } | { kind: 'file'; file: File }
+type Pending = { kind: 'bucket'; bucketId: string } | { kind: 'file'; file: File } | { kind: 'discard' }
 
 interface ResultSummary {
   bucketId: string
@@ -73,8 +79,8 @@ function checkRow(row: Row): { missing: string[]; ready: ReadyRecord | null } {
 
   const missing: string[] = []
   if (!name) missing.push('name')
-  if (!party) missing.push(row.type === 'insurance' ? 'insurer' : 'provider')
-  if (!isInterval(interval)) missing.push('billing interval')
+  if (!party) missing.push('company')
+  if (!isInterval(interval)) missing.push('how often')
   if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) missing.push('amount')
   if (!/^[A-Z]{3}$/.test(currency)) missing.push('currency')
 
@@ -98,25 +104,16 @@ function errorMessage(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback
 }
 
-function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
-  return (
-    <div>
-      <label htmlFor={id} className="block text-xs font-medium text-gray-700 mb-1">
-        {label}
-      </label>
-      {children}
-    </div>
-  )
-}
-
 export default function AiDocumentImportPanel() {
   const qc = useQueryClient()
-  const buckets = useBuckets()
-  const [bucketId, setBucketId] = useState('')
+  const bucket = useImportBucket()
+  const bucketId = bucket.bucketId
+  // The bucket the current suggestions were extracted for. Records are always created there.
+  const [rowsBucketId, setRowsBucketId] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [extracting, setExtracting] = useState(false)
   const [startedAt, setStartedAt] = useState(0)
-  const [now, setNow] = useState(0)
+  const elapsed = useElapsedSeconds(extracting, startedAt)
   const [rows, setRows] = useState<Row[] | null>(null)
   const [noneFound, setNoneFound] = useState(false)
   const [error, setError] = useState('')
@@ -150,15 +147,10 @@ export default function AiDocumentImportPanel() {
     return () => URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
-  useEffect(() => {
-    if (!extracting) return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [extracting])
-
-  const elapsed = extracting ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0
   const isPdf = file ? file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf') : false
   const hasOpenRows = (rows?.length ?? 0) > 0
+  const stale = hasOpenRows && rowsBucketId !== bucketId
+  const rowsBucketName = bucket.buckets.find((b) => b.id === rowsBucketId)?.name ?? 'the earlier bucket'
 
   const startExtraction = async (target: string, source: File) => {
     if (source.size > MAX_BYTES) {
@@ -169,15 +161,14 @@ export default function AiDocumentImportPanel() {
     const token = requestRef.current
     const controller = new AbortController()
     abortRef.current = controller
-    const started = Date.now()
     setFile(source)
     setError('')
     setResult(null)
     setRows(null)
     setNoneFound(false)
+    setRowsBucketId(target)
     setExtracting(true)
-    setStartedAt(started)
-    setNow(started)
+    setStartedAt(Date.now())
     try {
       const records = await aiImportApi.extractFromDocument(target, source, controller.signal)
       if (token !== requestRef.current) return
@@ -185,7 +176,7 @@ export default function AiDocumentImportPanel() {
       setRows(records.map((r) => toRow(r, `row-${++seqRef.current}`)))
     } catch (e) {
       if (token !== requestRef.current) return
-      setError(errorMessage(e, 'Extraction failed'))
+      setError(errorMessage(e, 'Couldn’t read the document. Try again.'))
     } finally {
       if (token === requestRef.current) setExtracting(false)
     }
@@ -195,18 +186,25 @@ export default function AiDocumentImportPanel() {
     invalidate()
     setExtracting(false)
     setFile(null)
+    setRowsBucketId('')
     setError('')
   }
 
-  const applyBucket = (id: string) => {
+  const clearSuggestions = () => {
     invalidate()
-    setBucketId(id)
     setRows(null)
+    setRowsBucketId('')
     setNoneFound(false)
     setResult(null)
     setFile(null)
     setError('')
     setExtracting(false)
+    setPending(null)
+  }
+
+  const applyBucket = (id: string) => {
+    clearSuggestions()
+    bucket.pick(id)
   }
 
   const requestBucket = (id: string) => {
@@ -226,6 +224,7 @@ export default function AiDocumentImportPanel() {
     setPending(null)
     if (!next) return
     if (next.kind === 'bucket') applyBucket(next.bucketId)
+    else if (next.kind === 'discard') clearSuggestions()
     else void startExtraction(bucketId, next.file)
   }
 
@@ -245,11 +244,17 @@ export default function AiDocumentImportPanel() {
     .filter((entry) => entry.missing.length > 0)
   const attention = rows?.filter((r) => r.error || r.attachError) ?? []
   const canCreate =
-    Boolean(bucketId) && file !== null && createable.length > 0 && blocked.length === 0 && !extracting && !creating
+    Boolean(rowsBucketId) &&
+    !stale &&
+    file !== null &&
+    createable.length > 0 &&
+    blocked.length === 0 &&
+    !extracting &&
+    !creating
 
   const handleCreate = async () => {
     if (creatingRef.current || !canCreate || !file) return
-    const target = bucketId
+    const target = rowsBucketId
     const source = file
     const batch = createable
     creatingRef.current = true
@@ -304,7 +309,7 @@ export default function AiDocumentImportPanel() {
           patchRows([row.clientId], { attachError: errorMessage(e, 'upload failed') })
         }
       } catch (e) {
-        patchRows([row.clientId], { error: errorMessage(e, 'Could not create this record') })
+        patchRows([row.clientId], { error: errorMessage(e, 'Could not add this contract') })
       }
     }
 
@@ -322,9 +327,10 @@ export default function AiDocumentImportPanel() {
     void qc.invalidateQueries({ queryKey: ['insurances', target] })
   }
 
+  // Retries only the attachment of a record that already exists: never creates it again.
   const retryAttach = async (row: Row) => {
-    if (!row.createdId || !file || !bucketId || attachingId) return
-    const target = bucketId
+    if (!row.createdId || !file || !rowsBucketId || attachingId) return
+    const target = rowsBucketId
     const insuranceId = row.createdId
     setAttachingId(row.clientId)
     updateRow(row.clientId, { attachError: undefined })
@@ -349,23 +355,19 @@ export default function AiDocumentImportPanel() {
   const hintId = 'ai-create-hint'
 
   return (
-    <div className="space-y-6 max-w-5xl">
-      <p className="text-sm text-gray-600">
-        Upload a policy document, invoice, or screenshot of a confirmation email. AI extracts the
-        billing details and proposes a subscription or insurance record. Review and edit everything,
-        then confirm which ones to create.
+    <div className="max-w-5xl space-y-5">
+      <p className="text-body text-ink-soft">
+        Upload a policy, an invoice, or a screenshot of a confirmation email. AI suggests the contracts it finds.
+        Review and edit everything, then choose which ones to add.
       </p>
 
-      <div className="bg-white rounded-2xl border border-gray-200 p-6 space-y-4">
-        {buckets.isError && <QueryError what="buckets" onRetry={() => void buckets.refetch()} />}
+      <Card className="space-y-4">
+        {bucket.isError && <QueryError what="buckets" onRetry={bucket.refetch} />}
 
-        <BucketSelect
+        <ImportBucketField
           id="ai-bucket"
-          label="Bucket"
-          value={bucketId}
-          onChange={requestBucket}
-          buckets={buckets.data ?? []}
-          loading={buckets.isLoading}
+          bucket={bucket}
+          onPick={requestBucket}
           disabled={extracting || creating}
         />
 
@@ -376,64 +378,62 @@ export default function AiDocumentImportPanel() {
           }}
           accept={ACCEPT}
           disabled={!bucketId || extracting || creating}
-          label={!bucketId ? 'Select a bucket first' : 'Drop a document here, or browse'}
+          label={!bucketId ? 'Choose a bucket first' : 'Drop a document here, or browse'}
           hint="PDF (text or scanned), PNG, or JPG · max 20 MB"
           ariaLabel="Choose a document to import"
         />
 
         {extracting && (
-          <div
-            role="status"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900"
+          <Notice
+            variant="info"
+            action={
+              <Button variant="secondary" size="sm" onClick={cancelExtraction}>
+                Cancel
+              </Button>
+            }
           >
             <span className="flex items-center gap-2">
-              <Loader2 size={16} className="animate-spin shrink-0" aria-hidden="true" />
-              Extracting from {sourceName}… {elapsed}s
+              Reading {sourceName}… {elapsed}s
             </span>
-            <button
-              type="button"
-              onClick={cancelExtraction}
-              className="rounded-lg border border-blue-300 bg-white px-3 py-1.5 font-medium text-blue-900 hover:bg-blue-100"
-            >
-              Cancel
-            </button>
-          </div>
+          </Notice>
         )}
-        {error && (
-          <p role="alert" className="text-sm text-red-700">
-            {error}
-          </p>
-        )}
-      </div>
+        {error && <Notice variant="danger">{error}</Notice>}
+      </Card>
 
       {noneFound && (
-        <div className="bg-white rounded-2xl border border-gray-200 py-10 px-6 text-center">
-          <p className="text-sm text-gray-700">No records could be extracted from this document.</p>
-          <p className="text-sm text-gray-600 mt-1">Try a clearer scan, or add the record by hand.</p>
-        </div>
+        <Card className="space-y-2 py-10 text-center">
+          <p className="text-body font-bold text-ink">No contracts could be read from this document.</p>
+          <p className="text-body text-ink-soft">Try a clearer scan, or add the contract by hand.</p>
+        </Card>
       )}
 
       {result && (
         <ImportResultCard
           title="Import result"
           successCount={result.created}
-          successLabel="created"
+          successLabel="added"
           failures={attention.map((r) => ({
-            label: r.fields.name?.trim() || 'Unnamed record',
-            message: r.error ?? `Created, but the document did not attach: ${r.attachError ?? ''}`,
+            label: r.fields.name?.trim() || 'Unnamed contract',
+            message: r.error ?? `Added, but the document did not attach: ${r.attachError ?? ''}`,
           }))}
           notes={
-            attention.length > 0 ? 'Records that need attention are listed below and keep your edits.' : undefined
+            attention.length > 0 ? 'Contracts that need attention are listed below and keep your edits.' : undefined
           }
           footer={
-            <div className="flex flex-wrap gap-4 text-sm">
+            <div className="flex flex-wrap gap-4 text-body">
               {result.subscriptions > 0 && (
-                <Link to={`/buckets/${result.bucketId}/subscriptions`} className="text-blue-700 underline">
+                <Link
+                  to={`/contracts?bucket=${result.bucketId}&kind=subscription`}
+                  className="font-bold text-action-text underline"
+                >
                   View subscriptions
                 </Link>
               )}
               {result.insurances > 0 && (
-                <Link to={`/buckets/${result.bucketId}/insurances`} className="text-blue-700 underline">
+                <Link
+                  to={`/contracts?bucket=${result.bucketId}&kind=insurance`}
+                  className="font-bold text-action-text underline"
+                >
                   View insurances
                 </Link>
               )}
@@ -443,96 +443,107 @@ export default function AiDocumentImportPanel() {
         />
       )}
 
+      {stale && (
+        <Notice
+          variant="warning"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setPending({ kind: 'discard' })}>
+              Discard suggestions
+            </Button>
+          }
+        >
+          The bucket changed. These suggestions are for {rowsBucketName}. Discard them to start again in the new
+          bucket.
+        </Notice>
+      )}
+
       {rows && rows.length > 0 && (
-        <div className={file && previewUrl ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-6 lg:items-start' : ''}>
-          <div className="space-y-4 min-w-0">
-            <p className="text-sm text-gray-700">
-              These values are AI suggestions. Check them against the source document.{' '}
-              <span className="text-gray-600">{PRESELECT_COPY}</span>
+        <div className={file && previewUrl ? 'xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:items-start xl:gap-6' : ''}>
+          <div className="min-w-0 space-y-4">
+            <p className="text-body text-ink-soft">
+              <span className="font-bold text-ink">These are suggestions.</span> Check them against the source
+              document. {PRESELECT_COPY}
             </p>
 
-            <ul className="space-y-4">
-              {rows.map((row, index) => {
-                const { missing } = checkRow(row)
-                const locked = Boolean(row.createdId)
-                const label = row.fields.name?.trim() || 'Unnamed record'
-                const base = row.clientId
-                const partyValue = row.fields.provider_name ?? row.fields.insurer ?? ''
-                return (
-                  <li key={row.clientId} className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-3 flex-wrap">
-                        <label className="flex items-center gap-2 text-sm text-gray-800">
-                          <input
-                            type="checkbox"
-                            className="h-4 w-4"
-                            checked={row.selected}
-                            disabled={locked}
-                            aria-label={`Include record ${index + 1}: ${label}`}
-                            onChange={(e) => updateRow(row.clientId, { selected: e.target.checked })}
-                          />
-                          Include
-                        </label>
-                        <Field id={`${base}-type`} label="Type">
-                          <select
+            <Card className="p-0 sm:p-0">
+              <ul className="divide-y divide-hairline">
+                {rows.map((row, index) => {
+                  const { missing } = checkRow(row)
+                  const locked = Boolean(row.createdId)
+                  const label = row.fields.name?.trim() || 'Unnamed contract'
+                  const base = row.clientId
+                  const partyValue = row.fields.provider_name ?? row.fields.insurer ?? ''
+                  return (
+                    <li key={row.clientId} className="space-y-4 px-4 py-5 sm:px-5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-4">
+                          <label className="flex min-h-11 items-center gap-2 text-body font-bold text-ink">
+                            <input
+                              type="checkbox"
+                              className="size-5 accent-action"
+                              checked={row.selected}
+                              disabled={locked}
+                              aria-label={`Include contract ${index + 1}: ${label}`}
+                              onChange={(e) => updateRow(row.clientId, { selected: e.target.checked })}
+                            />
+                            Include
+                          </label>
+                          <Field
+                            as="select"
                             id={`${base}-type`}
+                            label="Kind"
                             value={row.type}
                             disabled={locked}
                             onChange={(e) => updateRow(row.clientId, { type: e.target.value as Row['type'] })}
-                            className="text-sm border border-gray-200 rounded-lg px-2 py-1 bg-white disabled:opacity-50"
                           >
                             <option value="subscription">Subscription</option>
                             <option value="insurance">Insurance</option>
-                          </select>
-                        </Field>
+                          </Field>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <SuggestedBadge />
+                          <ConfidenceBadge confidence={row.confidence} />
+                        </div>
                       </div>
-                      <ConfidenceBadge confidence={row.confidence} />
-                    </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <Field id={`${base}-name`} label="Name">
-                        <input
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <Field
                           id={`${base}-name`}
+                          label="Name"
                           value={row.fields.name ?? ''}
                           disabled={locked}
                           placeholder="Not detected"
                           onChange={(e) => updateFields(row.clientId, { name: e.target.value })}
-                          className={INPUT_CLS}
                         />
-                      </Field>
-                      <Field id={`${base}-party`} label={row.type === 'insurance' ? 'Insurer' : 'Provider'}>
-                        <input
+                        <Field
                           id={`${base}-party`}
+                          label="Company"
                           value={partyValue}
                           disabled={locked}
                           placeholder="Not detected"
                           onChange={(e) =>
                             updateFields(row.clientId, { provider_name: e.target.value, insurer: e.target.value })
                           }
-                          className={INPUT_CLS}
                         />
-                      </Field>
 
-                      {row.type === 'insurance' && (
-                        <Field id={`${base}-policy`} label="Policy number">
-                          <input
+                        {row.type === 'insurance' && (
+                          <Field
                             id={`${base}-policy`}
+                            label="Policy number"
                             value={row.fields.policy_number ?? ''}
                             disabled={locked}
                             placeholder="Optional"
                             onChange={(e) => updateFields(row.clientId, { policy_number: e.target.value })}
-                            className={INPUT_CLS}
                           />
-                        </Field>
-                      )}
+                        )}
 
-                      <Field id={`${base}-interval`} label="Billing interval">
-                        <select
+                        <Field
+                          as="select"
                           id={`${base}-interval`}
+                          label="How often"
                           value={row.fields.recurring_interval ?? ''}
                           disabled={locked}
                           onChange={(e) => updateFields(row.clientId, { recurring_interval: e.target.value })}
-                          className={INPUT_CLS}
                         >
                           <option value="">Not detected</option>
                           {(Object.entries(INTERVAL_LABELS) as [RecurringInterval, string][]).map(([k, v]) => (
@@ -540,13 +551,12 @@ export default function AiDocumentImportPanel() {
                               {v}
                             </option>
                           ))}
-                        </select>
-                      </Field>
+                        </Field>
 
-                      <div className="grid grid-cols-2 gap-3">
-                        <Field id={`${base}-amount`} label="Amount">
-                          <input
+                        <div className="grid grid-cols-2 gap-4">
+                          <Field
                             id={`${base}-amount`}
+                            label="Amount"
                             type="number"
                             inputMode="decimal"
                             step="0.01"
@@ -559,132 +569,125 @@ export default function AiDocumentImportPanel() {
                                 amount: e.target.value === '' ? undefined : Number(e.target.value),
                               })
                             }
-                            className={INPUT_CLS}
                           />
-                        </Field>
-                        <Field id={`${base}-currency`} label="Currency">
-                          <input
+                          <Field
                             id={`${base}-currency`}
+                            label="Currency"
                             value={row.fields.currency ?? ''}
                             disabled={locked}
                             maxLength={3}
                             autoCapitalize="characters"
                             placeholder="Not detected"
                             onChange={(e) => updateFields(row.clientId, { currency: e.target.value.toUpperCase() })}
-                            className={INPUT_CLS}
                           />
-                        </Field>
-                      </div>
+                        </div>
 
-                      <Field id={`${base}-category`} label="Category">
-                        <input
+                        <Field
                           id={`${base}-category`}
+                          label="Category"
                           value={row.fields.category_name ?? ''}
                           disabled={locked}
                           placeholder="Optional"
                           onChange={(e) => updateFields(row.clientId, { category_name: e.target.value })}
-                          className={INPUT_CLS}
                         />
-                      </Field>
 
-                      <DateField
-                        label="Last payment date"
-                        value={row.fields.recurring_date ?? ''}
-                        onChange={(v) => updateFields(row.clientId, { recurring_date: v })}
-                      />
-                    </div>
-
-                    {!locked && missing.length > 0 && (
-                      <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                        Not detected: {missing.join(', ')}. Enter {missing.length === 1 ? 'it' : 'them'} to create
-                        this record.
-                      </p>
-                    )}
-                    {!locked && missing.length === 0 && row.confidence === 'low' && (
-                      <p className="text-xs text-gray-700">Low confidence: check every field against the document.</p>
-                    )}
-                    {row.error && (
-                      <p role="alert" className="text-sm text-red-800">
-                        Not created: {row.error}. Your edits are kept, so you can try again.
-                      </p>
-                    )}
-                    {row.attachError && (
-                      <div
-                        role="alert"
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-                      >
-                        <span>Created, but the document did not attach: {row.attachError}</span>
-                        <button
-                          type="button"
-                          onClick={() => void retryAttach(row)}
-                          disabled={attachingId !== null}
-                          aria-busy={attachingId === row.clientId || undefined}
-                          className="rounded-lg border border-red-300 bg-white px-3 py-1.5 font-medium text-red-900 hover:bg-red-100 disabled:opacity-50"
-                        >
-                          {attachingId === row.clientId ? 'Attaching…' : 'Retry attaching document'}
-                        </button>
+                        <DateField
+                          label="Last payment"
+                          value={row.fields.recurring_date ?? ''}
+                          onChange={(v) => updateFields(row.clientId, { recurring_date: v })}
+                        />
                       </div>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
+
+                      {!locked && missing.length > 0 && (
+                        <p className="rounded-field bg-warning-soft px-4 py-3 text-caption font-bold text-warning">
+                          Not detected: {missing.join(', ')}. Enter {missing.length === 1 ? 'it' : 'them'} to add
+                          this contract.
+                        </p>
+                      )}
+                      {!locked && missing.length === 0 && row.confidence === 'low' && (
+                        <p className="text-caption text-ink-soft">Low confidence: check every field against the document.</p>
+                      )}
+                      {row.error && (
+                        <Notice variant="danger">
+                          Not added: {row.error}. Your edits are kept, so you can try again.
+                        </Notice>
+                      )}
+                      {row.attachError && (
+                        <Notice
+                          variant="danger"
+                          action={
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => void retryAttach(row)}
+                              disabled={attachingId !== null}
+                              loading={attachingId === row.clientId}
+                            >
+                              {attachingId === row.clientId ? 'Attaching…' : 'Retry attaching document'}
+                            </Button>
+                          }
+                        >
+                          Added, but the document did not attach: {row.attachError}
+                        </Notice>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </Card>
 
             {rows.length > 0 && (
               <div className="flex flex-col items-end gap-2">
                 {blocked.length > 0 && (
-                  <p id={hintId} className="text-sm text-amber-900 text-right">
-                    Fill in the missing details before creating:{' '}
+                  <p id={hintId} className="text-right text-body text-warning">
+                    Fill in the missing details before adding:{' '}
                     {blocked
-                      .map(({ row, missing }) => `${row.fields.name?.trim() || 'Unnamed record'} (${missing.join(', ')})`)
+                      .map(({ row, missing }) => `${row.fields.name?.trim() || 'Unnamed contract'} (${missing.join(', ')})`)
                       .join('; ')}
                     .
                   </p>
                 )}
-                <button
-                  type="button"
+                <Button
                   onClick={() => void handleCreate()}
                   disabled={!canCreate}
-                  aria-busy={creating || undefined}
+                  loading={creating}
                   aria-describedby={blocked.length > 0 ? hintId : undefined}
-                  className="flex items-center gap-2 bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 transition"
                 >
-                  {creating ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
-                  {creating ? 'Creating…' : `Create ${createable.length} selected`}
-                </button>
+                  {!creating && <Icon icon={Plus} />}
+                  {creating
+                    ? 'Adding…'
+                    : attention.length > 0
+                      ? `Retry ${createable.length}`
+                      : `Add ${createable.length} ${createable.length === 1 ? 'contract' : 'contracts'}`}
+                </Button>
               </div>
             )}
           </div>
 
           {file && previewUrl && (
-            <aside
-              aria-label="Source document"
-              className="mt-6 lg:mt-0 lg:sticky lg:top-4 bg-white rounded-2xl border border-gray-200 p-3 space-y-2 min-w-0"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 text-xs text-gray-700 min-w-0">
-                  <FileText size={13} aria-hidden="true" className="shrink-0" />
-                  <span className="truncate" title={file.name}>
-                    {file.name}
-                  </span>
-                </p>
-                <a href={previewUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-700 underline shrink-0">
-                  Open original
-                </a>
-              </div>
-              {isPdf ? (
-                <iframe
-                  title={`Preview of ${file.name}`}
-                  src={previewUrl}
-                  className="w-full h-[60vh] rounded-lg border border-gray-200"
-                />
-              ) : (
-                <img
-                  src={previewUrl}
-                  alt={`Preview of ${file.name}`}
-                  className="w-full max-h-[60vh] object-contain rounded-lg border border-gray-200 bg-gray-50"
-                />
-              )}
+            <aside aria-label="Source document" className="mt-6 min-w-0 space-y-3 xl:sticky xl:top-4 xl:mt-0">
+              <Card className="space-y-3 p-3 sm:p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex min-w-0 items-center gap-2 text-caption font-bold text-ink">
+                    <Icon icon={FileText} size={20} className="shrink-0 text-ink-soft" />
+                    <span className="truncate" title={file.name}>
+                      {file.name}
+                    </span>
+                  </p>
+                  <a href={previewUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 shrink-0 items-center text-caption font-bold text-action-text underline">
+                    Open original
+                  </a>
+                </div>
+                {isPdf ? (
+                  <iframe title={`Preview of ${file.name}`} src={previewUrl} className="h-[60vh] w-full rounded-field border border-hairline" />
+                ) : (
+                  <img
+                    src={previewUrl}
+                    alt={`Preview of ${file.name}`}
+                    className="max-h-[60vh] w-full rounded-field border border-hairline bg-ground-deep object-contain"
+                  />
+                )}
+              </Card>
             </aside>
           )}
         </div>
@@ -692,9 +695,10 @@ export default function AiDocumentImportPanel() {
 
       {pending && (
         <ConfirmDialog
-          title="Discard extracted records?"
-          message={`The ${rows?.length ?? 0} record${(rows?.length ?? 0) === 1 ? '' : 's'} on screen and your edits to them will be discarded.`}
+          title="Discard the suggestions?"
+          message={`The ${rows?.length ?? 0} suggestion${(rows?.length ?? 0) === 1 ? '' : 's'} on screen and your edits to them will be discarded.`}
           confirmLabel="Discard and continue"
+          danger
           onConfirm={confirmPending}
           onCancel={() => setPending(null)}
         />

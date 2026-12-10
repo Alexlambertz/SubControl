@@ -10,9 +10,10 @@
  */
 
 import { useId, useState } from 'react'
-import { Sparkles, Check, X } from 'lucide-react'
 import { INTERVAL_LABELS } from '../types'
 import type { RecurringInterval } from '../types'
+import Button from './Button'
+import Notice from './Notice'
 
 type UpdateValue = string | number | null
 
@@ -39,7 +40,7 @@ function formatValue(field: string, v: unknown, currency: string): string {
     const n = Number(v)
     if (Number.isFinite(n)) {
       try {
-        return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(n)
+        return new Intl.NumberFormat('de-DE', { style: 'currency', currency }).format(n)
       } catch {
         return String(n)
       }
@@ -80,7 +81,7 @@ export default function FieldUpdateReview({
     try {
       await onApply(chosen)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unknown error')
+      setError(e instanceof Error ? e.message : 'try again.')
     } finally {
       setApplying(false)
     }
@@ -92,39 +93,44 @@ export default function FieldUpdateReview({
   const currency = typeof cur === 'string' && /^[A-Z]{3}$/.test(cur) ? cur : 'EUR'
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-3"
-    >
-      <div className="flex items-center gap-2">
-        <Sparkles size={15} className="text-blue-600" aria-hidden="true" />
-        <h3 id={headingId} className="text-sm font-semibold text-blue-900">
-          This document suggests {fields.length} update{fields.length !== 1 ? 's' : ''}
-        </h3>
+    <section aria-labelledby={headingId} className="space-y-3">
+      <div>
+        <h4 id={headingId} className="text-body font-extrabold text-ink">
+          Suggested changes
+        </h4>
+        <p className="text-caption text-ink-soft">
+          This document suggests {fields.length} update{fields.length !== 1 ? 's' : ''}. Nothing
+          changes until you apply.
+        </p>
       </div>
 
-      <ul className="divide-y divide-blue-100 border border-blue-100 rounded-lg overflow-hidden bg-white">
+      <ul className="divide-y divide-hairline border-y border-hairline">
         {fields.map((field) => {
           const inputId = `${headingId}-${field}`
           return (
-            <li key={field} className="flex items-start gap-3 px-3 py-2 text-sm">
-              <input
-                id={inputId}
-                type="checkbox"
-                checked={selected.has(field)}
-                onChange={() => toggle(field)}
-                className="mt-1 shrink-0"
-              />
-              <label htmlFor={inputId} className="flex-1 min-w-0 cursor-pointer">
-                <span className="block text-xs font-medium text-gray-600">
-                  {fieldLabels[field] ?? field}
-                </span>
-                <span className="block text-gray-700 break-words">
-                  <span>{formatValue(field, currentValues[field], currency)}</span>
-                  <span aria-hidden="true"> → </span>
-                  <span className="sr-only">, changes to </span>
-                  <span className="font-medium text-blue-700">
-                    {formatValue(field, updates[field], currency)}
+            <li key={field}>
+              <label htmlFor={inputId} className="flex min-h-11 cursor-pointer items-start gap-3 py-3">
+                <input
+                  id={inputId}
+                  type="checkbox"
+                  checked={selected.has(field)}
+                  onChange={() => toggle(field)}
+                  className="mt-0.5 size-5 shrink-0"
+                />
+                <span className="min-w-0 flex-1 break-words">
+                  <span className="block text-caption font-bold text-ink">
+                    {fieldLabels[field] ?? field}
+                  </span>
+                  <span className="block text-caption text-ink-soft">
+                    Now: {formatValue(field, currentValues[field], currency)}
+                  </span>
+                  <span className="mt-1 flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-ground-deep px-2.5 py-0.5 text-caption font-bold text-ink-soft">
+                      Suggested
+                    </span>
+                    <span className="num text-body font-bold text-ink">
+                      {formatValue(field, updates[field], currency)}
+                    </span>
                   </span>
                 </span>
               </label>
@@ -133,31 +139,15 @@ export default function FieldUpdateReview({
         })}
       </ul>
 
-      {error ? (
-        <p role="alert" className="text-xs text-red-700">
-          Could not apply the updates: {error}
-        </p>
-      ) : null}
+      {error ? <Notice variant="danger">Could not apply the updates: {error}</Notice> : null}
 
-      <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onDismiss}
-          disabled={applying}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 transition disabled:opacity-50"
-        >
-          <X size={13} aria-hidden="true" />
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="secondary" size="sm" onClick={onDismiss} disabled={applying}>
           Dismiss
-        </button>
-        <button
-          type="button"
-          onClick={handleApply}
-          disabled={selected.size === 0 || applying}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition"
-        >
-          <Check size={13} aria-hidden="true" />
+        </Button>
+        <Button size="sm" onClick={handleApply} disabled={selected.size === 0} loading={applying}>
           {applying ? 'Applying…' : `Apply ${selected.size} selected`}
-        </button>
+        </Button>
       </div>
     </section>
   )

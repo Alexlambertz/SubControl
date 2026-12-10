@@ -12,7 +12,10 @@
  */
 
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import IconButton from './IconButton'
+import Icon from './Icon'
 
 interface Props {
   title: string
@@ -39,19 +42,16 @@ const openModals: symbol[] = []
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-export default function Modal({
-  title,
-  onClose,
-  children,
-  hideTitle = false,
-  role = 'dialog',
-  description,
-  widthClass = 'max-w-lg',
-  dirty = false,
-  busy = false,
-  initialFocusRef,
-  hideClose = false,
-}: Props) {
+interface DialogBehavior {
+  onClose: () => void
+  dirty: boolean
+  busy: boolean
+  initialFocusRef?: RefObject<HTMLElement | null>
+}
+
+/** Focus trap, Escape, scroll lock, dirty guard and the nested-dialog stack, shared by Modal and Sheet. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useDialogBehavior({ onClose, dirty, busy, initialFocusRef }: DialogBehavior) {
   const titleId = useId()
   const descId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -120,9 +120,33 @@ export default function Modal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-      <div className="absolute inset-0 bg-black/40" onClick={requestClose} aria-hidden="true" />
+  return { titleId, descId, panelRef, requestClose }
+}
+
+export default function Modal({
+  title,
+  onClose,
+  children,
+  hideTitle = false,
+  role = 'dialog',
+  description,
+  widthClass = 'max-w-lg',
+  dirty = false,
+  busy = false,
+  initialFocusRef,
+  hideClose = false,
+}: Props) {
+  const { titleId, descId, panelRef, requestClose } = useDialogBehavior({
+    onClose,
+    dirty,
+    busy,
+    initialFocusRef,
+  })
+
+  // Portalled so an ancestor stacking context (the sticky header) can never sit above it.
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center">
+      <div className="absolute inset-0 bg-scrim" onClick={requestClose} aria-hidden="true" />
       <div
         ref={panelRef}
         role={role}
@@ -130,7 +154,7 @@ export default function Modal({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className={`relative bg-white shadow-xl w-full ${widthClass} sm:mx-4 max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl outline-none`}
+        className={`relative max-h-[92dvh] w-full overflow-y-auto rounded-t-sheet bg-surface text-ink shadow-float outline-none md:mx-4 md:rounded-card ${widthClass}`}
       >
         {hideTitle ? (
           <h2 id={titleId} className="sr-only">
@@ -142,20 +166,19 @@ export default function Modal({
             {hideTitle ? (
               <span />
             ) : (
-              <h2 id={titleId} className="text-lg font-semibold text-gray-900">
+              <h2 id={titleId} className="text-title font-extrabold text-ink">
                 {title}
               </h2>
             )}
             {hideClose ? null : (
-              <button
-                type="button"
+              <IconButton
                 onClick={requestClose}
                 disabled={busy}
                 aria-label={`Close ${title}`}
-                className="-mr-2 -mt-1 p-2.5 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                className="-mr-2 -mt-1"
               >
-                <X size={18} aria-hidden="true" />
-              </button>
+                <Icon icon={X} />
+              </IconButton>
             )}
           </div>
         ) : null}
@@ -166,6 +189,7 @@ export default function Modal({
         ) : null}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -41,10 +41,14 @@ router = APIRouter(prefix="/api", tags=["dashboard"])
 
 class SubscriptionSummaryItem(BaseModel):
     id: Optional[str] = None
+    bucket_id: Optional[str] = None
+    due_date: Optional[str] = None  # ISO date; only in mode=real
     name: str
     monthly_amount: float
     currency: str
     category: str = "Uncategorized"
+    image_url: Optional[str] = None  # fetched logo; always null for insurances
+    owner_name: Optional[str] = None
     kind: str = "subscription"
     recurring_interval: str
     is_baseline: bool
@@ -118,11 +122,13 @@ async def get_dashboard(
     sub_where, sub_params = _scope("s")
     async with db.execute(
         f"""
-        SELECT s.id, s.name, s.amount, s.currency,
+        SELECT s.id, s.bucket_id, s.name, s.amount, s.currency,
                s.recurring_interval, s.recurring_date, s.end_date, s.created_at,
+               s.image_url, o.name AS owner_name,
                c.name AS category_name
         FROM subscriptions s
         LEFT JOIN categories c ON s.category_id = c.id
+        LEFT JOIN owners o ON s.owner_id = o.id
         WHERE {sub_where}
         """,
         sub_params,
@@ -133,11 +139,13 @@ async def get_dashboard(
     ins_where, ins_params = _scope("i")
     async with db.execute(
         f"""
-        SELECT i.id, i.name, i.amount, i.currency,
+        SELECT i.id, i.bucket_id, i.name, i.amount, i.currency,
                i.recurring_interval, i.recurring_date, i.end_date, i.created_at,
+               NULL AS image_url, o.name AS owner_name,
                c.name AS category_name
         FROM insurances i
         LEFT JOIN categories c ON i.category_id = c.id
+        LEFT JOIN owners o ON i.owner_id = o.id
         WHERE {ins_where}
         """,
         ins_params,
@@ -219,7 +227,7 @@ async def get_yearly_dashboard(
     sub_where, sub_params = _scope("s")
     async with db.execute(
         f"""
-        SELECT s.id, s.name, s.amount, s.currency,
+        SELECT s.id, s.bucket_id, s.name, s.amount, s.currency,
                s.recurring_interval, s.recurring_date, s.end_date, s.created_at,
                c.name AS category_name
         FROM subscriptions s
@@ -234,7 +242,7 @@ async def get_yearly_dashboard(
     ins_where, ins_params = _scope("i")
     async with db.execute(
         f"""
-        SELECT i.id, i.name, i.amount, i.currency,
+        SELECT i.id, i.bucket_id, i.name, i.amount, i.currency,
                i.recurring_interval, i.recurring_date, i.end_date, i.created_at,
                c.name AS category_name
         FROM insurances i

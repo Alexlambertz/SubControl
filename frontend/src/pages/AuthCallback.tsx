@@ -24,6 +24,7 @@ import { WebStorageStateStore } from 'oidc-client-ts'
 import { setAccessToken } from '../api/client'
 import { scheduleTokenRefresh } from '../auth/tokenRefresh'
 import { usersApi } from '../api/users'
+import Button from '../components/Button'
 
 /**
  * Shape of the PKCE state object stored by oidc-client-ts.
@@ -140,33 +141,30 @@ export default function AuthCallback() {
 
   if (error) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-gray-50 p-4">
+      <main className="flex min-h-dvh items-center justify-center bg-ground p-4 text-ink">
         <div
           role="alert"
-          className="bg-white rounded-2xl border border-red-200 p-8 max-w-sm w-full text-center shadow"
+          className="flex w-full max-w-sm flex-col items-start gap-4 rounded-card bg-surface p-6 shadow-card md:p-8"
         >
-          <h1 className="text-red-700 font-semibold text-lg mb-2">Sign-in failed</h1>
-          <p className="text-sm text-gray-600 mb-4">{error}</p>
-          <button
-            type="button"
-            onClick={() => window.location.replace('/')}
-            className="px-4 py-2.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
-          >
-            Try again
-          </button>
+          <h1 className="text-title font-extrabold text-ink">Sign-in failed</h1>
+          <p className="text-body text-ink-soft">{error}</p>
+          <Button onClick={() => window.location.replace('/')}>Try again</Button>
         </div>
       </main>
     )
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-gray-50">
-      <div role="status" className="text-center">
+    <main className="flex min-h-dvh items-center justify-center bg-ground p-4 text-ink">
+      <div
+        role="status"
+        className="flex w-full max-w-sm flex-col items-center gap-4 rounded-card bg-surface p-8 text-center shadow-card"
+      >
         <div
           aria-hidden="true"
-          className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"
+          className="size-8 animate-spin rounded-full border-2 border-ink-soft border-t-transparent"
         />
-        <p className="text-sm text-gray-500">Signing in…</p>
+        <p className="text-body font-bold text-ink">Signing you in…</p>
       </div>
     </main>
   )

@@ -617,3 +617,70 @@ class TestInsuranceDashboardIntegration:
         resp = await client.get("/api/dashboard/yearly?year=2025")
         months = {m["label"]: m["total"] for m in resp.json()["months"]}
         assert months["Jan"] == pytest.approx(15.0)
+
+
+class TestDashboardDueDates:
+    async def test_real_mode_items_carry_due_date_and_bucket(self, client) -> None:
+        b = (await client.post("/api/buckets", json={"name": "Due"})).json()["id"]
+        await client.post(
+            f"/api/buckets/{b}/subscriptions",
+            json={"name": "Netflix", "provider_name": "N", "recurring_interval": "monthly",
+                  "amount": 10, "recurring_date": "2026-11-03"},
+        )
+        data = (await client.get("/api/dashboard", params={"mode": "real", "month": "2026-12"})).json()
+        item = data["subscriptions"][0]
+        assert item["due_date"] == "2026-12-03" and item["bucket_id"] == b
+
+    async def test_average_mode_has_no_due_date(self, client) -> None:
+        b = (await client.post("/api/buckets", json={"name": "Avg"})).json()["id"]
+        await client.post(
+            f"/api/buckets/{b}/subscriptions",
+            json={"name": "X", "provider_name": "P", "recurring_interval": "monthly", "amount": 5},
+        )
+        item = (await client.get("/api/dashboard", params={"mode": "average"})).json()["subscriptions"][0]
+        assert item["due_date"] is None
+
+
+class TestDashboardLogoAndOwner:
+    @pytest.mark.parametrize("params", [{"mode": "real", "month": "2026-12"}, {"mode": "average"}])
+    async def test_items_carry_image_url_and_owner_name(self, client, params, monkeypatch) -> None:
+        from backend.services import logo_fetch
+
+        async def no_logo(*_args, **_kwargs) -> None:
+            return None
+
+        # Creating a subscription fetches a logo in the background, which could
+        # finish late and overwrite the URL set below.
+        monkeypatch.setattr(logo_fetch, "fetch_logo_url", no_logo)
+        b = await _make_bucket(client, "Faces")
+        r = await client.post(
+            f"/api/buckets/{b}/subscriptions",
+            json={"name": "Netflix", "provider_name": "N", "recurring_interval": "monthly",
+                  "amount": 10, "recurring_date": "2026-11-03", "owner_name": "Lea"},
+        )
+        assert r.status_code == 201, r.text
+        # Logos are only settable through an update.
+        r = await client.put(
+            f"/api/buckets/{b}/subscriptions/{r.json()['id']}",
+            json={"image_url": "https://example.test/n.png"},
+        )
+        assert r.status_code == 200, r.text
+        r = await client.post(
+            f"/api/buckets/{b}/insurances",
+            json={"name": "Liability", "insurer": "A", "recurring_interval": "monthly",
+                  "amount": 7, "recurring_date": "2026-11-05", "owner_name": "Alex"},
+        )
+        assert r.status_code == 201, r.text
+
+        body = (await client.get("/api/dashboard", params=params)).json()
+        items = {s["name"]: s for s in body["subscriptions"]}
+        assert items["Netflix"]["owner_name"] == "Lea"
+        assert items["Netflix"]["image_url"] == "https://example.test/n.png"
+        assert items["Liability"]["owner_name"] == "Alex"
+        assert items["Liability"]["image_url"] is None
+
+    async def test_owner_name_is_null_without_an_owner(self, client) -> None:
+        b = await _make_bucket(client, "Nobody")
+        await _make_sub(client, b, name="Solo")
+        item = (await client.get("/api/dashboard")).json()["subscriptions"][0]
+        assert item["owner_name"] is None
